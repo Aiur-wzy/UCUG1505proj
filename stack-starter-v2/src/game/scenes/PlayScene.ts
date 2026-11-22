@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import defaults from '../../shared/defaults.json';
-import type { GameState } from '../core/gameState';
+import type { GameState, Point } from '../core/gameState';
+import { rinkFor, rinkScale } from '../config/rink';
 import { levels } from '../config/levels';
 import { ballDefinitions } from '../config/ballDefinitions';
 import { PhysicsWorld } from '../physics/physicsWorld';
@@ -31,44 +32,93 @@ export class PlayScene extends Phaser.Scene {
     this.matter.world.on('collisionstart', collision);
     this.events.on('wallbounce', impact);
     for (let i = 0; i < totalShots('duel'); i++) this.owners.push(this.add.text(0, 0, '', { fontFamily: 'Segoe UI, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#24474a' }).setOrigin(0.5));
-    for (let i = 0; i < 3; i++) this.zoneLabels.push(this.add.text(0, 0, '', { fontFamily: 'Segoe UI, sans-serif', fontSize: '13px', color: '#52746a' }).setOrigin(0.5));
+    for (let i = 0; i < Math.max(3, ...levels.map(level => level.scoringZones?.length ?? 3)); i++) this.zoneLabels.push(this.add.text(0, 0, '', { fontFamily: 'Segoe UI, sans-serif', fontSize: '13px', color: '#52746a' }).setOrigin(0.5));
     this.events.once('shutdown', () => { this.world.destroy(); this.matter.world.off('collisionstart', collision); this.events.off('wallbounce', impact); this.events.removeAllListeners('settled'); this.events.removeAllListeners('diagnostic'); });
     this.ready(this);
   }
   bindTick(tick: () => void): void { this.onTick = tick; }
-  setState(state: GameState): void { this.state = state; }
+  setState(state: GameState): void {
+    if (!this.state || this.state.mode !== state.mode) {
+      const rink = rinkFor(state.mode);
+      this.scale.resize(rink.width, rink.height);
+    }
+    this.state = state;
+  }
   setPredictionVisible(visible: boolean): void { this.predictionVisible = visible; }
   private drawField(): void {
     if (!this.state) return;
     const key = `${this.state.mode}-${this.state.levelIndex}`;
     if (key === this.fieldKey) return;
     this.fieldKey = key;
+    for (const label of this.zoneLabels) label.setVisible(false);
     const g = this.field, { width, height, house } = defaults.world;
     g.clear().fillStyle(0xe9f0e7).fillRect(0, 0, width, height);
     g.lineStyle(1, 0xc8d8ca, 0.7);
     for (let x = 25; x < width; x += 25) for (let y = 25; y < height; y += 25) g.fillStyle(0xb1c6b6, 0.45).fillCircle(x, y, 0.85);
-    const halfSizes = this.state.mode === 'solo' ? levels[this.state.levelIndex].zoneHalfSizes : [house.halfSize, 85, 40];
+    const level = levels[this.state.levelIndex], scale = rinkScale(this.state.mode);
+    g.setScale(scale);
+    const halfSizes = level ? level.zoneHalfSizes : [house.halfSize, 85, 40];
     const colors = [0xc0d9c9, 0xf8f5e9, 0xe9b394];
+    if (level?.scoringZones) {
+      level.scoringZones.forEach((zone, index) => {
+        g.fillStyle(zone.points === 1 ? colors[0] : zone.points === 2 ? colors[1] : colors[2], 1);
+        if (zone.vertices.length === 4 && zone.vertices.every((a, i, points) => { const b = points[(i + 1) % points.length]; return a.x === b.x || a.y === b.y; })) {
+          const xs = zone.vertices.map(p => p.x), ys = zone.vertices.map(p => p.y);
+          g.fillRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+        } else g.fillPoints(zone.vertices.map(p => new Phaser.Math.Vector2(p.x, p.y)), true);
+        this.zoneLabels[index].setVisible(true).setText(`${zone.points} PT`).setPosition(zone.label.x, zone.label.y).setColor('#355e50');
+      });
+      for (const obstacle of level.obstacles) {
+        const vertices = obstacle.vertices.map(p => new Phaser.Math.Vector2(p.x, p.y));
+        g.fillStyle(0x6b8177).fillPoints(vertices, true);
+        // Parallel hatch marks keep solid banks distinct from scoring paint.
+        g.lineStyle(2, 0xd6dfd3, 0.35);
+        const minY = Math.min(...vertices.map(p => p.y)), maxY = Math.max(...vertices.map(p => p.y));
+        for (let y = minY + 8; y < maxY; y += 10) {
+          const crossings = vertices.flatMap((a, i) => {
+            const b = vertices[(i + 1) % vertices.length];
+            return (a.y <= y && b.y > y) || (b.y <= y && a.y > y) ? [a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)] : [];
+          }).sort((a, b) => a - b);
+          for (let i = 0; i + 1 < crossings.length; i += 2) g.lineBetween(crossings[i], y, crossings[i + 1], y);
+        }
+        g.lineStyle(3, 0x425f53, 1).strokePoints(vertices, true);
+      }
+      for (const zone of level.scoringZones) this.drawDashedZone(zone.vertices);
+    }
     halfSizes.forEach((halfSize, index) => {
       g.fillStyle(colors[index], 1).fillRect(house.x - halfSize, house.y - halfSize, halfSize * 2, halfSize * 2);
       g.lineStyle(1.5, 0x688c78, 0.65).strokeRect(house.x - halfSize, house.y - halfSize, halfSize * 2, halfSize * 2);
-      this.zoneLabels[index].setText(this.state!.mode === 'solo' ? `${index + 1} 分` : '').setPosition(house.x, house.y + halfSize - 17);
+      this.zoneLabels[index].setVisible(true).setText(level ? `${level.zonePoints[index]} PT` : '').setPosition(house.x, house.y + halfSize - 17).setColor('#52746a');
     });
     // Painted rails sit inside the true physical boundaries; the lower edge is open.
     g.fillStyle(0x557b6a).fillRect(0, 0, width, 7).fillRect(0, 0, 7, height).fillRect(width - 7, 0, 7, height);
     g.lineStyle(2, 0xd79c78, 0.7);
     for (let x = 20; x < width - 20; x += 30) g.lineBetween(x, height - 2, x + 12, height - 2);
-    g.lineStyle(1, 0x688c78, 0.6).lineBetween(house.x - 8, house.y, house.x + 8, house.y).lineBetween(house.x, house.y - 8, house.x, house.y + 8);
-    g.lineStyle(2, 0xda9e82, 0.8).lineBetween(50, 565, 950, 565);
-    g.lineStyle(1, 0x78968a, 0.4).lineBetween(50, 610, 950, 610);
-    for (let x = 50; x <= 950; x += 50) g.lineBetween(x, 606, x, 614);
+    if (!level?.scoringZones) g.lineStyle(1, 0x688c78, 0.6).lineBetween(house.x - 8, house.y, house.x + 8, house.y).lineBetween(house.x, house.y - 8, house.x, house.y + 8);
+    g.lineStyle(2, 0xda9e82, 0.8).lineBetween(15, defaults.world.launch.y - 45, width - 15, defaults.world.launch.y - 45);
+    g.lineStyle(1, 0x78968a, 0.4).lineBetween(15, defaults.world.launch.y, width - 15, defaults.world.launch.y);
+    for (let x = 25; x < width; x += 25) g.lineBetween(x, defaults.world.launch.y - 4, x, defaults.world.launch.y + 4);
+    for (const label of this.zoneLabels) label.setScale(scale).setPosition(label.x * scale, label.y * scale);
+  }
+  private drawDashedZone(vertices: Point[]): void {
+    // Only pull rail-adjacent dashes into view. Every playable scoring edge
+    // follows its actual boundary, including the full 4-point square.
+    const points = vertices.map(point => ({ x: Math.max(10, Math.min(defaults.world.width - 10, point.x)), y: Math.max(10, point.y) }));
+    this.field.lineStyle(2, 0x557566, 0.85);
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length], length = Math.hypot(b.x - a.x, b.y - a.y);
+      for (let distance = 0; distance < length; distance += 18) {
+        const end = Math.min(distance + 10, length);
+        this.field.lineBetween(a.x + (b.x - a.x) * distance / length, a.y + (b.y - a.y) * distance / length, a.x + (b.x - a.x) * end / length, a.y + (b.y - a.y) * end / length);
+      }
+    }
   }
   update(_time: number, delta: number): void {
     this.onTick?.(); this.world?.update(delta);
     if (!this.state || !this.graphics) return;
     this.drawField(); const g = this.graphics; g.clear();
     for (const [index, ball] of this.world.balls.entries()) {
-      this.owners[index]?.setVisible(ball.inPlay);
+      this.owners[index]?.setVisible(ball.inPlay && this.state.mode === 'duel');
       if (!ball.inPlay) continue;
       for (let i = 1; i < ball.trail.length; i++) g.lineStyle(3, ball.ownerId === 'A' ? 0x66a49a : 0xd78c70, i / ball.trail.length * 0.25).lineBetween(ball.trail[i - 1].x, ball.trail[i - 1].y, ball.trail[i].x, ball.trail[i].y);
       if (ball.effect.phase === 'active' && ball.effect.kind) {
@@ -82,7 +132,7 @@ export class PlayScene extends Phaser.Scene {
         if (target?.inPlay) g.lineStyle(6, 0xd57e76, 0.7).lineBetween(ball.x, ball.y, target.x, target.y);
       }
       this.drawBird(ball.x, ball.y, ball.typeId, ball.ownerId);
-      this.owners[index].setText(ball.ownerId).setPosition(ball.x, ball.y + 7);
+      this.owners[index].setText(this.state.mode === 'duel' ? ball.ownerId : '').setPosition(ball.x, ball.y + 7);
     }
     for (let i = this.world.balls.length; i < this.owners.length; i++) this.owners[i].setVisible(false);
     if (this.state.context.scene === 'play' && !this.state.paused) drawShotPreview(g, this.state, this.predictionVisible);

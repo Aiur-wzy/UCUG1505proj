@@ -1,5 +1,6 @@
 import type { ControlContext, InteractionFeedback, PlayerId, ShotValues } from '../../shared/contract';
 import type { BallTypeId, Inventory } from '../config/ballDefinitions';
+import type { PolygonObstacle } from './geometry';
 
 export type Mode = 'solo' | 'duel';
 export interface Point { x: number; y: number }
@@ -32,5 +33,8 @@ export interface PhysicsPort {
   spawn(shot: ShotRequest): void;
   rollback(shotId: string): void;
   reset(): void;
+  setRink(mode: Mode): void;
+  setObstacles(obstacles: PolygonObstacle[]): void;
+  seedBalls(balls: BallSnapshot[]): void;
   setPaused(paused: boolean): void;
 }

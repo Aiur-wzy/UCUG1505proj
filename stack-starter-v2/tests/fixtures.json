@@ -27,22 +27,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -103,22 +103,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -183,22 +183,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -263,22 +263,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -339,22 +339,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -442,22 +442,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -520,22 +520,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -594,22 +594,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -672,22 +672,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -749,22 +749,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -823,22 +823,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -899,22 +899,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 0
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -970,22 +970,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -1286,22 +1286,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -1361,22 +1361,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -1437,22 +1437,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],
@@ -1517,22 +1517,22 @@
         "ballOptions": [
           {
             "id": "normal",
-            "label": "普通球",
+            "label": "Normal",
             "remaining": 1
           },
           {
             "id": "repel",
-            "label": "排斥球",
+            "label": "Repel",
             "remaining": 1
           },
           {
             "id": "attract",
-            "label": "吸引球",
+            "label": "Attract",
             "remaining": 1
           },
           {
             "id": "sticky",
-            "label": "粘黏球",
+            "label": "Sticky",
             "remaining": 1
           }
         ],

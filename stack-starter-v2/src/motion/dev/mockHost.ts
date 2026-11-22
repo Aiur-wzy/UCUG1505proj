@@ -12,7 +12,7 @@ export class MockHost implements MotionHost {
     scene: 'calibration', phase: 'inactive', activePlayerId: 'A', previewSource: 'motion',
     inputEnabled: false, motionEnabled: false, allowedCommands: [],
     motionActionsEnabled: ['SELECT_BALL', 'PREVIEW_SHOT'],
-    ballOptions: [{ id: 'normal', label: '普通', remaining: 1 }, { id: 'repel', label: '排斥', remaining: 1 }, { id: 'attract', label: '吸引', remaining: 1 }, { id: 'sticky', label: '粘黏', remaining: 1 }],
+    ballOptions: [{ id: 'normal', label: 'Normal', remaining: 1 }, { id: 'repel', label: 'Repel', remaining: 1 }, { id: 'attract', label: 'Attract', remaining: 1 }, { id: 'sticky', label: 'Sticky', remaining: 1 }],
     selectedBallId: null, previewShot: null, lockedShot: null, limits: { ...defaults.shotLimits, powerMin01: 0, powerMax01: 1 },
   };
   constructor(readonly cameraMount: HTMLElement, private changed: (context: ControlContext) => void) {}

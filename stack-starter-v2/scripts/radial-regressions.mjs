@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import defaults from '../src/shared/defaults.json' with { type: 'json' };
+const bounds = defaults.world;
 
 /** Real Matter collisions with controlled target placement, not unmodified player throws. */
 export async function checkRadialAnchors(page, record) {
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(bounds => {
     const d = window.__flockDebug, h = d.host, world = d.world.scene.matter.world, bodyApi = d.world.scene.matter.body;
     const properties = body => Object.fromEntries(['mass', 'inertia', 'density', 'inverseMass', 'inverseInertia', 'restitution', 'friction', 'frictionAir'].map(key => [key, body[key]]));
     const restored = setup => !setup.source.body.isStatic && Object.entries(setup.original).every(([key, value]) => setup.source.body[key] === value) && d.world.anchored.size === 0;
@@ -13,7 +15,7 @@ export async function checkRadialAnchors(page, record) {
       }
     };
     const activate = (type, withTarget = false) => {
-      h.start('solo');
+      h.start('solo', 0); d.world.setObstacles([]);
       if (withTarget) { launch('normal', -60); d.stepFrames(1200); }
       launch(type);
       const source = d.world.balls.at(-1), original = properties(source.body);
@@ -66,18 +68,18 @@ export async function checkRadialAnchors(page, record) {
     const cleanup = [];
     for (const type of ['attract', 'repel']) for (const action of ['retry', 'rollback', 'exit']) {
       const setup = activate(type), { source } = setup;
-      if (action === 'retry') h.retry();
+      if (action === 'retry') h.retry(); d.world.setObstacles([]);
       if (action === 'rollback') d.world.rollback(source.id);
       if (action === 'exit') {
         // Forced removal fixture: a pinned ball cannot naturally move out.
-        bodyApi.setPosition(source.body, { x: 500, y: 719 }); d.stepFrames(1);
+        bodyApi.setPosition(source.body, { x: bounds.launch.x, y: (bounds.height + 19) }); d.stepFrames(1);
       }
       cleanup.push({ type, action, restored: restored(setup), bodies: world.localWorld.bodies.length,
         removed: !world.localWorld.bodies.includes(source.body), anchored: d.world.anchored.size });
     }
     const edges = [];
-    for (const type of ['attract', 'repel']) for (const origin of [{ x: 18, y: 350 }, { x: 982, y: 350 }, { x: 500, y: 18 }, { x: 18, y: 18 }]) {
-      h.start('solo');
+    for (const type of ['attract', 'repel']) for (const origin of [{ x: 18, y: 350 }, { x: (bounds.width - 18), y: 350 }, { x: bounds.launch.x, y: 18 }, { x: 18, y: 18 }]) {
+      h.start('solo', 0); d.world.setObstacles([]);
       d.world.spawn({ sessionId: h.getContext().sessionId, shotId: 'anchor-wall-fixture', ownerId: 'A', typeId: type, origin, aimDeg: 0, power01: 0 });
       const source = d.world.balls[0]; bodyApi.setVelocity(source.body, { x: 0, y: 0 });
       let activeSeen = false, finite = true, maxDrift = 0;
@@ -88,9 +90,9 @@ export async function checkRadialAnchors(page, record) {
       }
       edges.push({ type, origin, activeSeen, finite, maxDrift, released: !source.body.isStatic && d.world.anchored.size === 0 });
     }
-    h.start('solo');
+    h.start('solo', 0); d.world.setObstacles([]);
     return { collisions, pauses, cleanup, edges };
-  });
+  }, bounds);
   for (const row of result.collisions) {
     assert.equal(row.pendingDynamic, true); assert.ok(row.pendingFrames > 0);
     assert.equal(row.activeFrames, 21); assert.ok(row.activeContacts > 0, JSON.stringify(row));

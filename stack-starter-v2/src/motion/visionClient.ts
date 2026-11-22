@@ -14,7 +14,7 @@ interface Options {
   capture?: (source: HTMLVideoElement | HTMLCanvasElement) => Promise<ImageBitmap>;
   getMedia?: () => Promise<MediaStream>;
 }
-const aborted = (): DOMException => new DOMException('视觉输入已停止', 'AbortError');
+const aborted = (): DOMException => new DOMException('Vision input stopped', 'AbortError');
 export class VisionClient {
   private worker: Worker | null = null;
   private source: VisionSource | null = null;
@@ -49,7 +49,7 @@ export class VisionClient {
       if (generation !== this.generation) throw aborted();
       if (useCamera) {
         const getMedia = this.options.getMedia ?? (() => {
-          if (!navigator.mediaDevices?.getUserMedia) throw new Error('此浏览器不能使用摄像头，请使用 localhost 或 HTTPS');
+          if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access needs a supported browser on localhost or HTTPS');
           return navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } });
         });
         const stream = await getMedia();
@@ -60,7 +60,7 @@ export class VisionClient {
         await video.play();
         if (generation !== this.generation) throw aborted();
         stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
-          if (generation === this.generation) this.fail('CAMERA_MISSING', '摄像头连接已断开，请手动重试');
+          if (generation === this.generation) this.fail('CAMERA_MISSING', 'Camera disconnected. Please restart input');
         }, { once: true }));
         this.lastVideoAt = this.options.now(); this.lastVideoTime = -1;
       }
@@ -83,12 +83,12 @@ export class VisionClient {
       this.initResolve = resolve; this.initReject = reject;
       const worker = this.options.createWorker?.() ?? new Worker(new URL(this.options.workerUrl, document.baseURI));
       this.worker = worker;
-      worker.onerror = event => { if (worker === this.worker) this.fail('WORKER_FAILED', event.message || 'Worker 执行失败'); };
-      worker.onmessageerror = () => { if (worker === this.worker) this.fail('WORKER_FAILED', 'Worker 消息无法读取'); };
+      worker.onerror = event => { if (worker === this.worker) this.fail('WORKER_FAILED', event.message || 'Vision worker failed'); };
+      worker.onmessageerror = () => { if (worker === this.worker) this.fail('WORKER_FAILED', 'Vision worker message could not be read'); };
       worker.onmessage = (event: MessageEvent<VisionResponse>) => { if (worker === this.worker) this.receive(event.data); };
       this.post({ kind: 'INIT', protocol: '1.0', generation: this.generation, configVersion: this.configVersion,
         config: this.config, opencvUrl: new URL(this.options.opencvUrl, document.baseURI).href });
-      this.initTimer = setTimeout(() => this.fail('VISION_INIT_FAILED', 'OpenCV 初始化超过 15 秒，请检查本地资源后重试'), defaults.vision.initTimeoutMs);
+      this.initTimer = setTimeout(() => this.fail('VISION_INIT_FAILED', 'OpenCV took longer than 15 seconds to start. Check local files and retry'), defaults.vision.initTimeoutMs);
     });
   }
   updateConfig(config: VisionConfig): void {
@@ -98,13 +98,13 @@ export class VisionClient {
   private configure(): void {
     this.post({ kind: 'CONFIG', generation: this.generation, configVersion: this.configVersion, config: this.config });
     clearTimeout(this.initTimer);
-    this.initTimer = setTimeout(() => this.fail('WORKER_FAILED', '颜色配置未获得确认，请重试'), defaults.vision.initTimeoutMs);
+    this.initTimer = setTimeout(() => this.fail('WORKER_FAILED', 'Color configuration was not confirmed. Please retry'), defaults.vision.initTimeoutMs);
   }
   private post(request: VisionRequest): void { this.worker?.postMessage(request); }
   private receive(message: VisionResponse): void {
     if ((message.kind === 'RESULT' ? message.token.generation : message.generation) !== this.generation) return;
     if (message.kind === 'READY') {
-      if (message.protocol !== '1.0') { this.fail('VISION_INIT_FAILED', 'Worker 协议版本不匹配'); return; }
+      if (message.protocol !== '1.0') { this.fail('VISION_INIT_FAILED', 'Vision worker protocol mismatch'); return; }
       this.initialized = true;
       if (message.configVersion !== this.configVersion) { this.configure(); return; }
       this.configured = message.configVersion; clearTimeout(this.initTimer);
@@ -131,7 +131,7 @@ export class VisionClient {
     const source = this.source, worker = this.worker, c = this.options.context();
     if (this.video) {
       if (this.video.readyState < 2 || this.video.currentTime === this.lastVideoTime) {
-        if (this.options.now() - this.lastVideoAt > defaults.vision.frameWatchdogMs) this.fail('FRAME_TIMEOUT', '摄像头没有提供新画面，请重试');
+        if (this.options.now() - this.lastVideoAt > defaults.vision.frameWatchdogMs) this.fail('FRAME_TIMEOUT', 'The camera stopped sending frames. Please retry');
         return;
       }
       this.lastVideoTime = this.video.currentTime; this.lastVideoAt = this.options.now();
@@ -141,7 +141,7 @@ export class VisionClient {
       sessionId: c.sessionId, contextId: c.contextId, turnId: c.turnId, playerId: c.activePlayerId,
       source: c.previewSource, sampleAtMs: this.options.now() };
     this.flight = token; this.stats.maxInFlight = Math.max(this.stats.maxInFlight, 1);
-    this.watchdog = setTimeout(() => { if (sameFrame(this.flight, token)) this.fail('FRAME_TIMEOUT', '图像采集或识别超过 1 秒，请手动重试'); }, defaults.vision.frameWatchdogMs);
+    this.watchdog = setTimeout(() => { if (sameFrame(this.flight, token)) this.fail('FRAME_TIMEOUT', 'Frame processing timed out. Please restart input'); }, defaults.vision.frameWatchdogMs);
     let bitmap: ImageBitmap | null = null;
     try {
       bitmap = await (this.options.capture?.(source.element) ?? createImageBitmap(source.element));
@@ -155,7 +155,7 @@ export class VisionClient {
       worker.postMessage(request, [bitmap]); bitmap = null;
     } catch (error) {
       bitmap?.close();
-      if (worker === this.worker && sameFrame(this.flight, token)) this.fail('WORKER_FAILED', `图像采集失败：${String(error)}`);
+      if (worker === this.worker && sameFrame(this.flight, token)) this.fail('WORKER_FAILED', `Frame capture failed: ${String(error)}`);
     }
   }
   private fail(reason: FeedbackReason, detail: string): void { this.stop(new Error(detail)); this.options.fault(reason, detail); }

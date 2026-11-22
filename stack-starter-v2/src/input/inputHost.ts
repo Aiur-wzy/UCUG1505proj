@@ -1,9 +1,10 @@
 import defaults from '../shared/defaults.json';
 import type { CommandResult, CommandType, ControlCommand, ControlContext, InputSource, InteractionFeedback, MotionHost, Phase, PlayerId, ResultReason } from '../shared/contract';
 import { ballDefinitions, isBallType } from '../game/config/ballDefinitions';
+import { levelFor, rinkFor } from '../game/config/rink';
 import { levels } from '../game/config/levels';
 import type { BallSnapshot, GameState, Mode, PhysicsPort, ShotRequest } from '../game/core/gameState';
-import { initialInventories, matchResult, nextPlayer, totalShots } from '../game/core/modeRules';
+import { initialBalls, initialInventories, matchResult, nextPlayer, totalShots } from '../game/core/modeRules';
 import { otherPlayer } from '../game/core/duelMode';
 import { findLaunchOrigin } from '../game/physics/shotMath';
 
@@ -26,10 +27,12 @@ export interface HostOptions {
   physics: PhysicsPort;
   now?: () => number;
   sessionId?: () => string;
+  getBirdSelectionTargets?: MotionHost['getBirdSelectionTargets'];
 }
 export type CommandPayloads = { [Command in ControlCommand as Command['type']]: Command['payload'] };
 export class InputHost implements MotionHost {
   readonly cameraMount: HTMLElement;
+  readonly getBirdSelectionTargets?: MotionHost['getBirdSelectionTargets'];
   private state: GameState;
   private clock: () => number;
   private makeSession: () => string;
@@ -48,6 +51,7 @@ export class InputHost implements MotionHost {
 
   constructor(options: HostOptions) {
     this.cameraMount = options.cameraMount;
+    this.getBirdSelectionTargets = options.getBirdSelectionTargets;
     this.clock = options.now ?? (() => performance.now());
     this.makeSession = options.sessionId ?? (() => crypto.randomUUID());
     this.physics = options.physics;
@@ -98,12 +102,25 @@ export class InputHost implements MotionHost {
     this.physics.reset(); this.physics.setPaused(false);
     this.cache.clear(); this.failedCommands.clear(); this.shotSequence = 0;
     this.state.mode = mode; this.state.levelIndex = Math.max(0, Math.min(levels.length - 1, levelIndex));
+    this.physics.setRink(mode);
+    this.physics.setObstacles(levelFor(mode, this.state.levelIndex).obstacles);
     this.state.firstPlayer = mode === 'solo' ? 'A' : firstPlayer;
-    this.state.inventories = initialInventories(); this.state.balls = []; this.state.shotsTaken = 0;
+    this.state.inventories = initialInventories(mode, this.state.levelIndex);
+    this.state.balls = initialBalls(mode, this.state.levelIndex); this.physics.seedBalls(this.state.balls); this.state.shotsTaken = 0;
     this.state.result = null; this.state.currentShotId = null; this.state.paused = false; this.state.diagnostic = null;
     Object.assign(this.state.context, { sessionId: this.makeSession(), contextId: 0, turnId: 1, scene: 'play', phase: 'select',
       activePlayerId: this.state.firstPlayer, previewSource: source, selectedBallId: null, previewShot: null, lockedShot: null });
     this.clearTracking(); this.chooseOrigin(); this.publish();
+  }
+  selectMap(levelIndex: number): boolean {
+    if (this.disposed || this.state.mode !== 'duel' || !['play', 'result'].includes(this.state.context.scene) || this.state.context.phase === 'resolving' || !Number.isInteger(levelIndex) || levelIndex < 0 || levelIndex >= levels.length) return false;
+    this.start('duel', levelIndex, this.state.context.previewSource, this.state.firstPlayer);
+    return true;
+  }
+  selectLevel(levelIndex: number): boolean {
+    if (this.disposed || this.state.mode !== 'solo' || !['play', 'result'].includes(this.state.context.scene) || this.state.context.phase === 'resolving' || !Number.isInteger(levelIndex) || levelIndex < 0 || levelIndex >= levels.length || levelIndex === this.state.levelIndex) return false;
+    this.start('solo', levelIndex, this.state.context.previewSource);
+    return true;
   }
   retry(): void {
     this.start(this.state.mode, this.state.levelIndex, this.state.context.previewSource,
@@ -145,8 +162,8 @@ export class InputHost implements MotionHost {
   }
   private clearTracking(): void { this.state.feedback = null; this.state.context.motionEnabled = false; }
   private chooseOrigin(): void {
-    this.state.origin = findLaunchOrigin(this.state.balls);
-    if (!this.state.origin) this.state.diagnostic = '发射线已被占满，请重试本局。';
+    this.state.origin = findLaunchOrigin(this.state.balls, rinkFor(this.state.mode));
+    if (!this.state.origin) this.state.diagnostic = 'The launch line is full. Restart this round.';
   }
   diagnostic(message: string): void { this.state.diagnostic = message; this.publish(false); }
   completeShot(sessionId: string, shotId: string, balls: BallSnapshot[]): boolean {
@@ -154,7 +171,7 @@ export class InputHost implements MotionHost {
     this.state.balls = clone(balls); this.state.currentShotId = null;
     this.state.context.selectedBallId = null; this.state.context.previewShot = null;
     this.clearTracking();
-    if (this.state.shotsTaken >= totalShots(this.state.mode)) {
+    if (this.state.shotsTaken >= totalShots(this.state.mode, this.state.levelIndex)) {
       this.state.result = matchResult(this.state.mode, balls, this.state.levelIndex);
       this.state.context.scene = 'result'; this.state.context.phase = 'inactive';
     } else {
@@ -260,7 +277,7 @@ export class InputHost implements MotionHost {
           this.physics.rollback(shotId);
           const error = cause instanceof Error ? cause : new Error(String(cause));
           this.failedCommands.set(command.commandId, { signature, error });
-          this.diagnostic('这次投掷未能创建，请重试本局。库存未扣除。');
+          this.diagnostic('Launch failed. Restart the round. No bird was used.');
           throw error;
         }
         this.state.inventories[c.activePlayerId!][c.selectedBallId]--;

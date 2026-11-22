@@ -49,7 +49,7 @@ export class PhysicsCheck extends Phaser.Scene {
     this.events.once('shutdown',()=>{keyboard?.off('keydown',onKey);this.input.off('pointerdown',onPointer);});
     this.game.canvas.tabIndex=0;
     this.input.on('pointerdown',onPointer);
-    document.querySelector('#physics-status')!.textContent=`Phaser ${Phaser.VERSION} · Matter · 8 球 · 固定步长 60 Hz`;
+    document.querySelector('#physics-status')!.textContent=`Phaser ${Phaser.VERSION} · Matter · 8 birds · fixed 60 Hz steps`;
   }
   update(_time:number,delta:number){
     this.accumulator=Math.min(this.accumulator+delta,5*1000/60);
@@ -59,7 +59,7 @@ export class PhysicsCheck extends Phaser.Scene {
     const radians=shot.aim*Math.PI/180, length=60+shot.power*180;
     this.guide.clear().lineStyle(3,this.locked?0xf3c769:0xffffff,0.9);
     this.guide.lineBetween(380,410,380+Math.sin(radians)*length,410-Math.cos(radians)*length);
-    this.label.setText(`角度 ${shot.aim.toFixed(0)}°   力度 ${shot.power.toFixed(2)}   ${this.locked?'已锁定':'实时调整'}   环境验证示例`);
+    this.label.setText(`Aim ${shot.aim.toFixed(0)}°   Power ${shot.power.toFixed(2)}   ${this.locked?'Locked':'Live aim'}   Environment check`);
     this.game.canvas.dataset.phase=this.locked?'armed':'adjust';
     this.game.canvas.dataset.aim=String(shot.aim);
   }

@@ -15,17 +15,17 @@ async function begin(): Promise<void> {
   controller?.stop(); const current = ++generation;
   controller = new GloveController();
   host = new MockHost(mount, context => controller.setContext(context));
-  controller.setContext(host.getContext()); notice.textContent = '选择模拟画面或摄像头，然后按步骤校准。';
+  controller.setContext(host.getContext()); notice.textContent = 'Choose simulation or camera input, then follow the calibration steps.';
   try {
     await controller.start(host);
     const players = document.querySelector<HTMLInputElement>('#calibrate-b')!.checked ? ['A', 'B'] as const : ['A'] as const;
     for (const player of players) {
       const result = await controller.calibrate(player);
       if (current !== generation) return;
-      if (!result.ok) throw new Error(result.reason ?? '校准取消');
+      if (!result.ok) throw new Error(result.reason ?? 'Calibration cancelled');
     }
-    host.play(); notice.textContent = '已进入合同调试。这里显示输入与回执，不模拟游戏物理。';
-  } catch (error) { if (current === generation) notice.textContent = `${String(error)}。点击“重开输入会话”重试。`; }
+    host.play(); notice.textContent = 'Input lab active. This page shows commands and responses, without game physics.';
+  } catch (error) { if (current === generation) notice.textContent = `${String(error)}. Choose Restart input to try again.`; }
 }
 document.querySelector('#restart-lab')!.addEventListener('click', () => { void begin(); }, { signal: abort.signal });
 document.querySelectorAll<HTMLElement>('[data-command]').forEach(button => button.addEventListener('click', () => { host.keyboard(button.dataset.command as CommandType); (document.activeElement as HTMLElement)?.blur(); }, { signal: abort.signal }));

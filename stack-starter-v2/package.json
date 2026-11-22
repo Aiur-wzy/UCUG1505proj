@@ -10,12 +10,13 @@
     "dev": "npm run prepare:worker && vite",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.tools.json",
     "test": "vitest run",
-    "build": "npm run typecheck && npm run prepare:worker && vite build",
+    "build": "npm run check:english && npm run typecheck && npm run prepare:worker && vite build",
     "preview": "vite preview",
     "check:vendor": "node scripts/check-vendor.mjs",
     "doctor": "node scripts/doctor.mjs",
     "prepare:worker": "node scripts/build-worker.mjs",
-    "watch:worker": "node scripts/build-worker.mjs --watch"
+    "watch:worker": "node scripts/build-worker.mjs --watch",
+    "check:english": "node scripts/check-english.mjs"
   },
   "dependencies": {
     "phaser": "4.2.1"

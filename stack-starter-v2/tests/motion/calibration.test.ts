@@ -11,15 +11,15 @@ describe('calibration and vector mapping', () => {
     for (let t = 0; t <= 1000; t += 50) sampler.add(pair(.2), t);
     expect(sampler.finish().distance).toBeCloseTo(.2);
     sampler.reset(); sampler.add(pair(.2), 0); sampler.add(pair(.2), 500); expect(() => sampler.finish()).toThrow();
-    sampler.reset(); for (let t = 0; t <= 1000; t += 50) sampler.add(pair(t < 500 ? .2 : .4), t); expect(() => sampler.finish()).toThrow('姿势变化');
+    sampler.reset(); for (let t = 0; t <= 1000; t += 50) sampler.add(pair(t < 500 ? .2 : .4), t); expect(() => sampler.finish()).toThrow('Pose changed');
   });
   it('averages the angle across the red-like +/-180-degree seam', () => {
     const sampler = new CalibrationSampler(); for (let t = 0; t <= 1000; t += 50) sampler.add(pair(.2, t % 100 ? 179 : -179), t);
     expect(Math.abs(sampler.finish().angle)).toBeGreaterThan(178);
   });
   it('rejects degenerate profiles instead of outputting NaN', () => {
-    expect(() => makeProfile('A', 1, 'red-green', config, 0, .01, .7, 1)).toThrow('近距离');
-    expect(() => makeProfile('A', 1, 'red-green', config, 0, .4, .4, 1)).toThrow('远近');
+    expect(() => makeProfile('A', 1, 'red-green', config, 0, .01, .7, 1)).toThrow('Close distance');
+    expect(() => makeProfile('A', 1, 'red-green', config, 0, .4, .4, 1)).toThrow('Distance span');
   });
   it('maps the same vector to independent angle and power, with the 0.30 dead zone', () => {
     expect(mapPair(pair(.3, 30), profile, 50)).toMatchObject({ aimDeg: 30, power01: 0 });

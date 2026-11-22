@@ -10,7 +10,7 @@ const bird = (x: number, y: number): BallSnapshot => ({ id: `${x}-${y}`, x, y, r
 it.each([-90, -50, 0, 50, 90])('maps %s degrees and both power limits to exact velocity', aimDeg => {
   for (const power01 of [0, 1]) {
     const v = launchVelocity({ aimDeg, power01 });
-    expect(Math.hypot(v.x, v.y)).toBeCloseTo(3 + 32 * power01); expect(v.y).toBeLessThanOrEqual(0);
+    expect(Math.hypot(v.x, v.y)).toBeCloseTo(3 + 23.25 * power01); expect(v.y).toBeLessThanOrEqual(0);
     expect(Math.sign(v.x)).toBe(Math.sign(aimDeg));
     if (Math.abs(aimDeg) === 90) expect(v.y).toBeCloseTo(0);
   }
@@ -21,23 +21,50 @@ it('clamps keyboard and pointer previews to the full upper semicircle', () => {
   expect(clampShot({ aimDeg: 75, power01: 0.4 })).toEqual({ aimDeg: 75, power01: 0.4 });
 });
 it('moves down the launch candidate list and handles total blockage', () => {
-  expect(findLaunchOrigin([bird(500, 610)])).toEqual({ x: 450, y: 610 });
-  expect(findLaunchOrigin(defaults.world.launchCandidatesX.map(x => bird(x, 610)))).toBeNull();
+  expect(findLaunchOrigin([bird(defaults.world.launch.x, defaults.world.launch.y)])).toEqual({ x: defaults.world.launchCandidatesX[1], y: defaults.world.launch.y });
+  expect(findLaunchOrigin(defaults.world.launchCandidatesX.map(x => bird(x, defaults.world.launch.y)))).toBeNull();
+});
+it('keeps the portrait rink at height:width 3:2, with centered zones and in-bounds launch choices', () => {
+  const { width, height, ballRadius, launchCandidatesX, launch, house } = defaults.world;
+  expect(height / width).toBe(3 / 2);
+  expect(launch.x).toBe(width / 2); expect(house.x).toBe(width / 2);
+  expect(height - launch.y).toBe(40); expect(launch.y + ballRadius).toBeLessThan(height);
+  for (const level of defaults.soloLevels) {
+    if (level.scoringZones) {
+      for (const vertex of [...level.scoringZones, ...level.obstacles].flatMap(shape => shape.vertices)) {
+        expect(vertex.x).toBeGreaterThanOrEqual(0); expect(vertex.x).toBeLessThanOrEqual(width);
+        expect(vertex.y).toBeGreaterThanOrEqual(0); expect(vertex.y).toBeLessThanOrEqual(height);
+      }
+      continue;
+    }
+    const outer = Math.max(...level.zoneHalfSizes);
+    expect(house.x - outer).toBeGreaterThanOrEqual(0);
+    expect(house.x + outer).toBeLessThanOrEqual(width);
+    expect(house.y - outer).toBeGreaterThanOrEqual(0);
+    expect(house.y + outer).toBeLessThanOrEqual(height);
+  }
+  for (const x of launchCandidatesX) {
+    expect(x - ballRadius).toBeGreaterThanOrEqual(0);
+    expect(x + ballRadius).toBeLessThanOrEqual(width);
+  }
+  // Seven previous birds must not exhaust every candidate before the eighth throw.
+  expect(findLaunchOrigin(launchCandidatesX.slice(0, 7).map(x => bird(x, launch.y)))).not.toBeNull();
 });
 it('only the fully crossed lower edge removes a disk; other sides are walls', () => {
   expect(isOutOfPlay(bird(-18.01, 50))).toBe(false); expect(isOutOfPlay(bird(1019, 50))).toBe(false); expect(isOutOfPlay(bird(500, -19))).toBe(false);
-  expect(isOutOfPlay(bird(50, 718))).toBe(false); expect(isOutOfPlay(bird(50, 718.01))).toBe(true);
+  const exitY = defaults.world.height + defaults.world.ballRadius;
+  expect(isOutOfPlay(bird(50, exitY))).toBe(false); expect(isOutOfPlay(bird(50, exitY + 0.01))).toBe(true);
 });
 it('predicts stop, first collision and boundary events', () => {
   const origin = defaults.world.launch;
-  const free = predictPath(origin, { aimDeg: 0, power01: 0.11 }, []);
-  expect(free.event).toBe('stop'); expect(free.end.y).toBeGreaterThan(170); expect(free.end.y).toBeLessThan(190);
-  const contact = predictPath(origin, { aimDeg: 0, power01: 0.11 }, [bird(500, 450)]);
+  const free = predictPath(origin, defaults.defaultShot, []);
+  expect(free.event).toBe('stop'); expect(free.end.y).toBeGreaterThan(240); expect(free.end.y).toBeLessThan(260);
+  const contact = predictPath(origin, defaults.defaultShot, [bird(origin.x, 450)]);
   expect(contact.event).toBe('collision'); expect(contact.end.y).toBeCloseTo(486);
   const rebound = predictPath(origin, { aimDeg: 0, power01: 1 }, []);
-  expect(rebound.event).toBe('out'); expect(rebound.bounces).toEqual([{ x: 500, y: 18 }]);
-  expect(rebound.end.y).toBeCloseTo(718);
-  expect(predictPath({ x: 500, y: 680 }, { aimDeg: 180, power01: 1 }, []).event).toBe('out');
+  expect(rebound.event).toBe('out'); expect(rebound.bounces).toEqual([{ x: origin.x, y: 18 }]);
+  expect(rebound.end.y).toBeCloseTo(defaults.world.height + defaults.world.ballRadius);
+  expect(predictPath({ x: origin.x, y: 680 }, { aimDeg: 180, power01: 1 }, []).event).toBe('out');
 });
 it('triggers repel exactly once after continuous low speed, blocks settling, ends on exit', () => {
   const effect = newEffect('repel'), settle = new Settling();
@@ -51,8 +78,9 @@ it('triggers repel exactly once after continuous low speed, blocks settling, end
   expect(effect.activations).toBe(1);
   const exited = newEffect('repel'); advanceEffect(exited, false, false, 1); expect(exited.phase).toBe('done');
 });
-it('maximum launch speed is 35', () => {
-  expect(Math.hypot(...Object.values(launchVelocity({ aimDeg: 0, power01: 1 })))).toBe(35);
+it('maximum launch speed is 75% of the previous 35, while minimum speed remains 3', () => {
+  expect(Math.hypot(...Object.values(launchVelocity({ aimDeg: 0, power01: 1 })))).toBe(35 * 0.75);
+  expect(Math.hypot(...Object.values(launchVelocity({ aimDeg: 0, power01: 0 })))).toBe(3);
 });
 it('attraction pulls inward once, without pushing touching or coincident balls', () => {
   const a = { id: 'a', x: 0, y: 0 }, b = { id: 'b', x: 75, y: 0 };

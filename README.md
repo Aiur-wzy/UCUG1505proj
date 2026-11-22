@@ -1,78 +1,92 @@
-# Flock and Flick
+# Flock & Flick
 
-UCUG1505 Creative Coding 最终项目：受冰壶启发的体感小鸟球游戏。计划支持单人关卡、本地双人轮流对抗，以及共用同一游戏规则的键鼠与双色手套输入。
+A local bird-curling game for UCUG1505 Creative Coding and Interactive Art. Play five solo levels or take turns in a two-player duel using keyboard, mouse or calibrated colored gloves.
 
-**A1–A4 游戏侧已实现；B 已加入红绿/双绿手套的初步控制器、校准、实时向量输入和带噪声模拟窗口。键鼠锁定/发射/取消继续保留，真实手套与现场光照仍待验收。**
+## Play
 
-当前规则以 [v2.4 变更说明](游戏规则变更-v2.4.md) 为准，覆盖旧手册中的两种球、圆形区域与开放边界规定。游戏实现见 [游戏交接说明](stack-starter-v2/GAME-HANDOFF.md)。B 初步开发在本地 `motion-work` 分支，基于 A 的 `game-work` 提交 `e2deeaf`；使用方法和边界见 [B 模块交接说明](stack-starter-v2/MOTION-HANDOFF.md)。
+On Windows, double-click `Start-Game.cmd` at the repository root, then open http://127.0.0.1:4173/. The launcher builds the current source. This machine has a private Node 24 runtime in `.local/node24`; other machines need Node 24 installed.
 
-## 直接试玩
+Desktop play opens a separate control window by default. The main game screen keeps the entire portrait rink and all bird choices. Solo choices form one compact vertical column beside the right edge of the rink: **Sunny, Puff, Orbit, Peach**, matching keys **1–4** from top to bottom. Each icon has a lower-right **2× / 1× / 0×** badge showing remaining inventory. In duel, A has its own column on the left and B on the right, with separate counts and only the active side enabled. Counts update immediately on a successful launch and restore on retry. Hover with the mouse, focus with the keyboard, or move the glove midpoint onto a bird to reveal its ability bubble. Duel bubbles open toward available space.
 
-Windows 双击仓库根目录的 `Start-Game.cmd`，然后打开 <http://127.0.0.1:4173/>。脚本构建当前代码并启动预览；本机已准备被 Git 忽略的 `.local/node24`。其他电脑先安装 Node 24。
+The control window contains exact aim angles and power percentages, launch, input settings, camera preview and calibration. The game area has no aim or power numbers and no instruction sidebar; a longer rink arrow indicates more power. Closing it or choosing **Dock controls** moves those controls back below the game. **Controls** opens it again. If popups are blocked, the controls remain available on the game page. Disable the separate-window option on the menu to start with combined controls.
 
-手套算法独立调试入口：<http://127.0.0.1:4173/dev/motion.html>。可选择红绿或双绿，启动模拟画面，拖动两个色块并添加噪声/遮挡。模拟图像与摄像头使用同一识别管线。游戏中选择手套输入后也能使用模拟画面完成校准和投掷。
+Use **Fullscreen** for a larger game display. The rink is fitted to the available viewport without cropping or stretching; the four bird choices stay on the right.
 
-数字 **1 / 2 / 3 / 4** 选球，鼠标或方向键瞄准，滚轮或上下键调力度，**Enter** 锁定，**Space** 发射，**Esc** 取消。每位玩家每种球各 1 只。也可点击界面按钮和滑杆。游戏关闭后不会上传数据。
+## Controls
 
-正式游戏隐藏预计轨迹和落点，只显示短瞄准箭头。在 <http://127.0.0.1:4173/dev/game.html> 进入游戏后，可勾选右侧顶部的「调试：显示预计轨迹与落点」；默认关闭。角度支持 −90° 至 +90°，最大初速度 35，默认力度 11%；特殊效果仅在该球自己的发射轮次内有效。四种球的低速碰墙反弹已统一修正，粘黏组合按单球质量与滑行衰减处理；吸引球和排斥球释放效果时固定原位，结束后恢复普通碰撞。
-
-## 阅读入口
-
-- [Agent 交接说明](AGENT-交接说明-v2.0.md)：阅读顺序、当前完成范围与模块边界。
-- [开发任务卡总览](tasks/README.md)：A1–A4 游戏侧、B1–B3 体感侧、J1 联调，以及文件归属和实施顺序。
-- [验收记录模板](tasks/验收记录模板.md)：按真实结果记录自动检查、浏览器检查与真人测试。
-- [开发手册 Markdown](Flock-and-Flick-开发手册-v2.0.md) · [Word 版](Flock-and-Flick-开发手册-v2.0.docx)。
-- [技术栈配置手册 Markdown](Flock-and-Flick-技术栈配置手册-v2.0.md) · [Word 版](Flock-and-Flick-技术栈配置手册-v2.0.docx)。
-
-另一位开发者可先把配置手册及 [AI 配置任务说明](stack-starter-v2/AI-配置任务说明.txt) 交给自己的 AI，按当前机器的实际状态自查，不复制他人的环境结论。
-
-## 工程与接口
-
-| 目录 | 用途 |
+| Action | Keyboard / mouse |
 | --- | --- |
-| `stack-starter-v2/` | 正式游戏工程；保留原目录名以便 B 侧继续开发 |
-| `interface-v1.1/` | 公共输入合同、Worker 消息、参数与固定验收样例 |
-| `tasks/` | 八张开发任务卡、任务总览与验收模板 |
+| Choose a bird | 1–4 or click a bird on the right |
+| Aim | Mouse movement or left/right arrows |
+| Power | Mouse wheel, up/down arrows or the control slider |
+| Lock | Enter |
+| Launch | Space |
+| Cancel / unlock | Esc |
 
-技术基线：Node 24.x、TypeScript 7.0.2、Vite 8.3.6、Phaser 4.2.1（内置 Matter）、Vitest 5.1.0、官方 OpenCV.js 4.13.0。
+The game footer shows a brief turn status; detailed steps and instructions stay in the control panel. A lock expires after five seconds. Turns advance only when all birds and effects have settled. The final throw opens the result screen in both windows. Input fields and sliders retain their normal keyboard behavior.
 
-公共输入协议为 **1.1**，Worker 内部协议为 **1.0**；两者独立版本化。依赖以 package.json 和 package-lock.json 为准，双方使用同一锁文件。
+In solo the top bar shows **Target**, **Current score** and **Throws** in that order, with the current score highlighted. In duel, A and its score sit on the far left, B and its score mirror them on the far right, and Throws sits at the top right of the game heading. Scores update after each throw settles and match the control window. The active team is highlighted, and the same scores appear in the control window.
 
-## 在 Windows 启动
+## Maps
 
-先安装 Node 24.x，再克隆本仓库：
+1. **First Light**
+2. **Ramparts of Thorns**
+3. **Rivals in the Narrows**
+4. **Fortune on Every Wind**
+5. **Hearts in Harmony**
+
+Switch solo levels directly by clicking a name in the row above the score. On narrow screens, use the Level dropdown instead. Navigation remains available in fullscreen. Switching starts the chosen level with its original birds, inventory and score, and updates the same control window. Clicking the current level leaves the round unchanged. Switching is temporarily disabled during a throw or glove calibration.
+
+## Current rules
+
+- The physical rink is **480 × 720**, a vertical-to-horizontal ratio of **3:2** (width-to-height **2:3**). It has rebound walls on the left, right and top; the bottom is open.
+- The launch point is (240, 680), 40 units above the bottom edge. Alternative launch slots share the same height; the full bird stays inside the rink.
+- The standard inventory is one Normal, one Repel, one Attract and one Sticky bird. Level 3 adds a second Normal; Level 4 adds a second Sticky. Both use five throws. Duels retain four birds per player.
+- Solo levels require 6, 11, 12, 14 and 14 points. Each bird, including an initially placed bird, scores the highest region containing its **center point**, regardless of how much of its body crosses the boundary; nested regions never add together.
+- Level 1 follows a 700-wide by 1050-high sketch, uniformly scaled by 24/35. Two solid side triangles have 137.14-unit legs, upper vertices at y=274.29 and bases at y=411.43, leaving a 205.71-unit central gap. They rebound exactly like the walls (0.85 normal restitution, unchanged tangential velocity).
+- Level 1 has nested dashed regions worth 1, 2 and 4 points. The outer region fills the upper basin. The 2-point rectangle spans x=137.14–342.86 and y=20–274.29. The centered 4-point square is 137.14 by 137.14, with a 36-unit top margin. These top offsets keep all three boundaries separate while retaining the square's requested size. Its pass target is 6 points after four throws. Only dashes beside the solid rails are pulled inward for visibility; playable region edges follow their actual scoring boundaries.
+- Level 3 uses the 480-wide sketch, with shared borders inset to leave clear gaps: the outer 1-point region extends to y=480, the 2-point rectangle spans x=20–460, y=20–240, and the upper-right 4-point rectangle spans x=240–450, y=80–230. Side triangles have vertices (0,400)/(80,480)/(0,560) and (480,240)/(480,400)/(400,320). The central rectangle is estimated from the sketch at (240,320)/(320,400)/(280,440)/(200,360), satisfying the centered top vertex and collinear lower-right/upper-left bank edges (x+y=720).
+- Level 4 has concentric 480-, 200- and 100-unit squares centered at (240,240), worth 1, 2 and 4 points. Three inward-pointing right-isosceles triangles have 60-unit hypotenuses on x=60, y=60 and x=420. Four diagonal rectangles each cover the area of four such triangles (3600 square units), with vertices on the extended hypotenuse lines. Pencil construction lines are omitted.
+- Level 4 begins with two ordinary yellow birds centered at (240,122) and (240,358), externally tangent to the 2-point square. They start with no effect, remain dynamic, score normally, and do not consume inventory or throws. The initial score is 2. Retry restores them to these positions.
+- Level 2 has centered scoring squares with sides 480, 320 and 110, worth 1, 2 and 4 points. Their top edges are y=0, 40 and 48, retaining a small visible gap above the 4-point zone. The bowtie obstacle consists of two side triangles and a central diamond, equivalent to four right-isosceles triangles with hypotenuse 80; its center is (240,259), halfway between the inner scoring zones' bottom edges. One ordinary yellow bird starts at (240,420), halfway between the outer two bottom edges. The initial score is 1, with four throws and target 11.
+- Level 5 has a 480-square 1-point region, an actually inset 440-by-240 2-point region at (20,80), and two 100-square 4-point regions at (40,180) and (340,180). The nominal 480-wide second region is reduced by 20 on each side; its paint, dashes and scoring boundary agree. Each upper chevron is three joined squares with diagonals 80. The lower bank joins five such squares and one right-isosceles triangle with hypotenuse 80. Convex sensor pieces share a single exterior collision outline, retaining concave notches without internal bounce seams.
+- Level 5 starts ordinary yellow birds at (240,516), (240,342) and (240,198): below the 1-point bottom edge, above the lower bank's central horizontal edge, and below the line joining both 4-point top edges. Their centers score 0, 1 and 2 respectively, so the initial total is 3. The lowest bird is 18 units below its original tangent position; the other two retain their tangencies. They are effect-free, dynamic, restored on retry, and do not spend throws. One of each bird type gives four throws; the target is 14.
+- Duels offer the same five maps, with all environmental geometry enlarged uniformly by 1.3: rink 624 by 936, launch (312,884), scoring borders, obstacles and painted markings. Bird radius remains 18; throw speeds and special effects remain the same. No preplaced birds appear in duel. The full rink still fits the viewport. Select a map before starting or use **Map** in the top toolbar to begin a fresh round on another arena. Map changes are disabled while birds are moving.
+- A duel has eight alternating throws. Both teams independently add the highest 1/2/4-point region containing each of their bird centers. A rematch exchanges the first player.
+- Aim ranges from −90° to +90°. Maximum launch speed is 26.25 (75% of the previous 35), with 15% default power. Special effects apply only during the bird’s own throw.
+- Repel and Attract remain anchored while their effect is active. Sticky birds separate after settling.
+- Solo birds have no team letters. Duels retain the A/B labels.
+- Normal play shows only the direction arrow, whose length increases with power and freezes when the shot is locked. Use **Show landing preview** in either mode’s control panel to reveal an estimated path and landing marker. It includes walls and banks, ends at first bird contact, and excludes later bird movement and special effects. The toggle works in detached controls and preserves the locked shot.
+
+## Glove input
+
+Choose **Colored gloves + keyboard** on the menu. In the control window, start the camera or the synthetic simulation and record neutral, close and far poses. The simulation uses the same local OpenCV pipeline as camera input and requests no camera permission.
+
+Hold a close pose to rearm, then move the hand midpoint over the active bird column: right in solo; left for A and right for B in duel. Move vertically to preview abilities; keep the close pose over a bird for 600 ms to select it. Glove hit areas follow the visible cards after resizing or detaching controls. Leaving a card clears dwell progress. Rotate the hand pair for direction and spread the hands for power. Enter, Space and Esc remain available for confirmation. Two-player mode calibrates each player independently.
+
+Real gloves, lighting, camera placement and latency still require hands-on testing. Images stay on the local device.
+
+## Development and verification
+
+The game project is `stack-starter-v2/`; `interface-v1.1/` mirrors shared defaults, contracts and fixtures. Development continues on `game-work`, incorporating the glove-input baseline from `motion-work` at `6e71d5d`. The earlier local version is preserved as `backup/pre-ui-20261121`.
+
+Use Node 24 and the committed lock file:
 
 ```powershell
-git clone https://github.com/Aiur-wzy/UCUG1505proj.git
-cd UCUG1505proj/stack-starter-v2
-node --version
+cd stack-starter-v2
 npm.cmd ci
 npm.cmd run doctor
 npm.cmd run check:vendor
-npm.cmd run dev
-```
-
-浏览器打开 <http://127.0.0.1:5173/> 试玩游戏。游戏联调台为 `/dev/game.html`；原八球物理和 OpenCV 合成图在 `/dev/stack.html`。真实摄像头需要本人在浏览器授权。
-
-macOS/Linux 使用 `npm` 替代 `npm.cmd`。每台电脑在本机安装依赖，不复制 node_modules。
-
-## 验证与构建
-
-```powershell
-npm.cmd run typecheck
+npm.cmd run check:english
 npm.cmd test
 npm.cmd run build
 npm.cmd run preview
 ```
 
-构建预览地址为 <http://127.0.0.1:4173/>。开发服务器和构建版都需要验证。B 修改 Worker 时，在另一终端运行 `npm.cmd run watch:worker`，保存后刷新页面。
+`npm.cmd run dev` serves the development build on http://127.0.0.1:5173/. On macOS/Linux use `npm` instead of `npm.cmd`.
 
-初始环境验证见 [技术验证记录](stack-starter-v2/验证记录-20261107.txt)，它是历史记录。当前 86 项自动测试覆盖计分、host、混合输入、模式与物理规则，并在 dev 和 preview 的独立浏览器执行实际 Matter 验收，详细范围见 [v2.4 记录](tasks/records/Rules-v2.4-20261107.md)；初版证据保留在 [A Part 记录](tasks/records/A-Part-20261107.md)。
+Diagnostics: `/dev/game.html` for game input and physics, `/dev/motion.html` for glove tracking and calibration, and `/dev/stack.html` for the original environment check. These pages are included in the build.
 
-玩家校准与真实手势属于 B 部分。真实手套、光照、目标机器性能和现场体验须单独验收。
+All game content must remain English. `AGENTS.md` records this requirement; `check:english` runs automatically during the build and rejects Chinese text in game source, assets and HTML metadata. Shared protocol versions remain 1.1 for public input and 1.0 for the vision worker.
 
-## 两人如何开始
-
-A 的当前接入说明见 [GAME-HANDOFF](stack-starter-v2/GAME-HANDOFF.md)，B 继续从 [B1](tasks/B1-相机与颜色Worker.md) 开始。使用游戏联调台验证接口，再进行 [J1 首次联调](tasks/J1-混合输入与现场验收.md)。
-
-运行库和素材由本地项目提供；OpenCV 的来源、许可证与 SHA-256 保留在 `stack-starter-v2/public/vendor/opencv/`。仓库不包含依赖安装目录、构建产物、旧版交接文件或课程周资料。
+Latest verification: [In-game level navigation](tasks/records/Level-navigation-20261122.md). Earlier coverage: [Duel maps and landing preview](tasks/records/Duel-maps-preview-20261122.md).

@@ -15,7 +15,7 @@ export class MotionBridge {
     if (context.phase === 'resolving' || !['play', 'calibration'].includes(context.scene)) return;
     this.stop(); const generation = this.generation;
     const load = modules['../motion/controller.ts'];
-    if (!load) { this.notice('手套模块尚未接入。当前可使用完整键鼠玩法。'); return; }
+    if (!load) { this.notice('Glove input is unavailable. You can play with keyboard and mouse.'); return; }
     this.host.setPreviewSource('motion'); this.host.setCalibrating(true);
     let controller: MotionController | null = null;
     try {
@@ -28,13 +28,13 @@ export class MotionBridge {
       for (const player of this.host.getSnapshot().mode === 'duel' ? ['A', 'B'] as const : ['A'] as const) {
         const result = await controller.calibrate(player);
         if (generation !== this.generation) { controller.stop(); return; }
-        if (!result.ok) throw new Error(result.reason ?? '校准未完成');
+        if (!result.ok) throw new Error(result.reason ?? 'Calibration was not completed');
       }
-      this.host.setCalibrating(false); this.notice('手套校准完成。也可以随时使用 Enter、空格和 Esc。');
+      this.host.setCalibrating(false); this.notice('Gloves calibrated. Enter, Space and Esc remain available.');
     } catch (error) {
       if (generation !== this.generation) return;
       this.stop(); this.host.setCalibrating(false);
-      this.notice(`手套尚未就绪：${error instanceof Error ? error.message : String(error)}。可以切回键鼠继续。`);
+      this.notice(`Gloves are not ready: ${error instanceof Error ? error.message : String(error)}. You can switch to keyboard controls.`);
     }
   }
   stop(): void { this.generation++; this.unsubscribe?.(); this.unsubscribe = null; this.controller?.stop(); this.controller = null; }

@@ -88,7 +88,7 @@ describe('authoritative commands', () => {
   });
   it('blocks an entirely occupied launch line without spending more inventory', () => {
     const h = harness(); h.toPhase('resolving');
-    h.finish(defaults.world.launchCandidatesX.map((x, index) => ({ id: `block-${index}`, ownerId: 'A', typeId: 'normal', x, y: 610, radius: 18, inPlay: true })));
+    h.finish(defaults.world.launchCandidatesX.map((x, index) => ({ id: `block-${index}`, ownerId: 'A', typeId: 'normal', x, y: defaults.world.launch.y, radius: 18, inPlay: true })));
     expect(h.host.getSnapshot().origin).toBeNull(); expect(h.host.getSnapshot().diagnostic).toBeTruthy();
     expect(h.send('SELECT_BALL', { ballTypeId: 'normal' }).reason).toBe('INPUT_DISABLED');
     expect(h.host.getSnapshot().inventories.A.normal).toBe(0);

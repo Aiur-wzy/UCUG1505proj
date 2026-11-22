@@ -1,6 +1,18 @@
 import defaults from '../../shared/defaults.json';
+import type { BallTypeId, Inventory } from './ballDefinitions';
+import type { Point } from '../core/gameState';
+import type { PolygonObstacle, ScoringZone } from '../core/geometry';
 
-const names = ['初次着陆', '找到手感', '聚成一群', '精准落点', '完美归巢'];
-const hints = ['先瞄准中心，试试一成左右力度。', '每一只停在方形区域内的小鸟都算数。', '利用墙壁反弹，也能找到好位置。', '吸引、排斥和粘黏，都能改变布局。', '把握力度，让四只小鸟一起归巢。'];
-export const levels = defaults.soloLevels.map((level, index) => ({ ...level, name: names[index], hint: hints[index] }));
-export type Level = typeof levels[number];
+export interface Level {
+  id: string; name: string; hint: string; target: number;
+  zoneHalfSizes: number[]; zonePoints: number[];
+  scoringZones?: ScoringZone[]; obstacles: PolygonObstacle[];
+  inventory: Inventory; initialBalls: (Point & { typeId: BallTypeId })[];
+}
+
+const names = ['First Light', 'Ramparts of Thorns', 'Rivals in the Narrows', 'Fortune on Every Wind', 'Hearts in Harmony'];
+const hints = ['Thread the gap between the banks. Land in the top square for 4 points; reach 6 to pass.', 'Guide the waiting Sunny past the bowtie. Reach the small top square and score 11.', 'Two Sunny birds, five throws. Bank around the diagonal barrier toward the upper-right 4-point zone.', 'Two Peach birds, five throws. Bring the two waiting Sunny birds into the central squares.', 'Bank around the chevrons. Guide three waiting Sunny birds toward either 4-point square to reach 14.'];
+export const levels: Level[] = defaults.soloLevels.map((level, index) => ({
+  ...level, name: names[index], hint: hints[index], inventory: { ...defaults.inventory, ...level.inventory },
+  initialBalls: (level.initialBalls ?? []).map(ball => ({ ...ball, typeId: ball.typeId as BallTypeId })),
+}));

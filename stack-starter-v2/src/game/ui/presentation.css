@@ -1,0 +1,161 @@
+/* Shared presentation for the game window and its detachable control deck. */
+:root { --ink: #254c43; --muted: #65776c; --line: #d5dfd3; }
+body { background: radial-gradient(ellipse at 90% 0, #e4ecdf 0, transparent 45%), #f7f5ed; }
+.site-header { height: 84px; }
+.site-header, main, .site-footer { max-width: 1560px; padding-inline: clamp(20px, 3vw, 48px); }
+.site-footer { color: #65776c; }
+.hero-subtitle, .small-note, .how-to p, .phase-description, .bird-description { color: #65776c; }
+.menu-screen { padding-top: 40px; }
+.hero-copy h1 { margin-top: 20px; }
+.window-option { display: flex; gap: 12px; align-items: center; margin-top: 20px; padding: 13px 15px; border: 1px solid #cedcc9; background: #eef2e8; border-radius: 10px; cursor: pointer; }
+.window-option input { width: 17px; height: 17px; accent-color: var(--ink); flex-shrink: 0; }
+.window-option strong { font-size: 12px; font-weight: 600; }
+.window-option small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.window-icon { margin-left: auto; font-size: 20px; white-space: nowrap; color: #6d8c74; }
+.play-heading { padding: 23px 0 18px; }
+.play-heading h1 { margin-top: 7px; font-size: 26px; }
+.play-tools { flex-wrap: wrap; justify-content: flex-end; }
+#open-controls { background: #e5edde; border-color: #adc3ac; }
+.level-progress { display: flex; align-items: center; gap: 8px; padding: 0 0 14px; }
+.level-progress > button { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 11px; padding: 10px 12px; border-radius: 8px; color: #718272; border: 1px solid transparent; }
+.level-progress b { font: 14px Georgia, serif; color: #849782; }
+.level-progress .current { background: #e5ecdf; color: #254c43; border-color: #cadac3; font-weight: 600; }
+.game-layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.arena-column { min-width: 0; }
+.scoreboard { min-height: 68px; background: #fffdf6; border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; }
+.player-summary > div > span, .goal-summary span, .turn-count span { font-size: 11px; color: #667866; }
+.player-summary strong { font-size: 13px; }
+.player-turn { font-size: 10px; color: #486948; background: #ebf1e6; }
+.arena-wrap { border-radius: 16px; border-color: #afc3b2; box-shadow: 0 12px 35px #254c4309; background: #f8faf1; }
+.field-surface { position: relative; }
+.turn-announcement { position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%); background: #294d43f2; color: #fffdf3; padding: 15px 25px; border-radius: 40px; text-align: center; font-size: clamp(11px, 1.2vw, 15px); box-shadow: 0 7px 30px #254c4320; pointer-events: none; max-width: 90%; width: max-content; animation: announcement-in .2s ease-out; }
+.arena-footer { color: #5a725d; font-size: 11px; padding: 13px 2px; }
+.keyboard-help { font-size: 10px; color: #617761; gap: 14px; padding: 12px 0; }
+kbd { color: #526a52; font-size: 10px; }
+#controls-home { min-width: 0; }
+.control-deck { background: #fffdf7; border: 1px solid #d3dfcd; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 28px #254c4306; }
+.control-heading { padding: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #dce4d6; background: #edf2e6; }
+.control-heading h2 { font-size: 20px; margin-top: 5px; font-weight: 650; }
+.control-heading .eyebrow { font-size: 9px; }
+.control-context { padding: 12px 20px; display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: #5c725b; background: #f5f7ef; border-bottom: 1px solid #e0e6d9; }
+.control-context span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.control-panel { padding: 20px; border: 0; border-radius: 0; background: transparent; display: block; }
+.step-indicator { max-width: none; margin-bottom: 18px; }
+.step-dot { width: 24px; height: 24px; }
+.step-dot.complete { background: #dfead9; border-color: #bbcdb2; color: #517748; }
+.control-panel h2 { font-size: 19px; line-height: 1.5; margin: 7px 0; letter-spacing: -.4px; }
+.phase-description { min-height: 38px; line-height: 1.75; }
+.control-shot-context { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 16px 0; font-size: 14px; }
+.control-shot-context #lock-countdown { color: #a15a32; font-size: 13px; }
+.inventory { gap: 8px; margin: 14px 0 20px; }
+.bird-card { min-height: 122px; border-radius: 10px; background: #f7f8f0; padding: 9px; transition: background .15s, border-color .15s; }
+.bird-card:not(:disabled):hover { background: #edf4e7; border-color: #8da784; }
+.bird-card.selected { background: #e2efdc; border: 2px solid #769569; padding: 8px; }
+.bird-card:disabled { opacity: .58; }
+.bird-card.selected:disabled { opacity: 1; }
+.bird-card .bird-icon { width: 42px; height: 42px; }
+.bird-card strong { font-size: 13px; }
+.bird-card strong small { color: #65785e; }
+.bird-description { min-height: 0; line-height: 1.6; font-size: 10px; }
+.shot-settings { padding-top: 16px; }
+.setting-row { font-size: 12px; }
+.setting-row output { font-size: 28px; }
+.range-labels { color: #66785f; font-size: 10px; }
+.preview-note { color: #68785e; font-size: 11px; margin: 13px 0 17px; }
+.power-row { margin-top: 15px; }
+.primary { border-radius: 9px; }
+.primary:focus-visible { outline-color: #d79857; }
+.source-heading { font-size: 11px; color: #62725c; }
+.source-buttons button { font-size: 11px; padding: 10px 0; }
+.input-source .small-note { font-size: 11px; }
+.camera-panel { display: block; border: 0; border-top: 1px solid #dce4d6; border-radius: 0; padding: 20px; margin: 0; background: #f5f7ee; }
+.camera-panel > div:first-child { padding-bottom: 16px; }
+.camera-panel h2 { font-size: 17px; }
+.camera-panel p { font-size: 11px; }
+.camera-panel .motion-heading strong { font-size: 14px; }
+.camera-panel .motion-heading { flex-wrap: wrap; gap: 6px; }
+.camera-panel .motion-panel { font-size: 12px; }
+.camera-panel .motion-toolbar button { flex-grow: 1; }
+.controller-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 14px 16px; border-top: 1px solid #dce4d6; }
+.control-footer { padding: 15px 18px; background: #edf2e6; text-align: center; color: #62755c; font-size: 10px; line-height: 1.8; }
+.control-footer span { display: block; font-size: 9px; opacity: .85; }
+.control-notice { margin: 12px 16px; border: 1px solid #dcc49f; border-radius: 8px; background: #faf0da; padding: 12px; color: #795b38; font-size: 12px; line-height: 1.7; }
+.control-lobby { padding: 45px 25px; text-align: center; }
+.control-lobby h2 { font-size: 23px; margin-bottom: 14px; }
+.control-lobby p { color: var(--muted); font-size: 12px; line-height: 1.8; margin-bottom: 25px; }
+#control-result { padding: 30px 20px; text-align: center; }
+#control-result .result-card { width: auto; }
+#control-result h2 { font-size: 21px; margin: 15px 0; }
+#control-result p { font-size: 12px; line-height: 1.8; }
+#control-result .result-actions { margin-top: 25px; }
+.controller-window { padding: 16px; background: #edf1e5; min-width: 300px; }
+.controller-window .control-deck { max-width: 680px; margin: auto; }
+.controller-window .control-panel { padding: 20px 24px; }
+.controller-window .inventory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.controller-window .bird-card { min-height: 112px; }
+.controller-window .control-heading { position: sticky; top: 0; z-index: 2; }
+.controls-detached .game-layout { grid-template-columns: minmax(0, 1fr); }
+.controls-detached #controls-home { display: none; }
+.controls-detached .arena-column { width: min(100%, 1060px); margin: auto; }
+.controls-detached .level-progress { max-width: 1060px; margin-inline: auto; }
+@media (min-width: 901px) and (min-height: 650px) {
+  #app[data-scene]:not([data-scene=menu]) > .site-footer { display: none; }
+  .controls-detached .site-header { height: 60px; }
+  .controls-detached .play-heading { padding-block: 13px; }
+  .controls-detached .play-heading h1 { font-size: 23px; }
+  .controls-detached .level-progress { padding-bottom: 8px; }
+  .controls-detached .level-progress > button { padding-block: 7px; }
+  .controls-detached .arena-column { width: min(100%, 1060px, max(500px, calc((100dvh - 480px) * 10 / 7))); }
+  .controls-detached .scoreboard { min-height: 58px; padding-block: 10px; margin-bottom: 8px; }
+  .controls-detached .arena-footer { padding-block: 10px; }
+  .controls-detached .keyboard-help { justify-content: center; gap: 10px; }
+}
+#play-screen:fullscreen { overflow: auto; background: #f7f5ed; padding: 0 24px 15px; }
+#play-screen:fullscreen .play-heading { padding-block: 12px; }
+#play-screen:fullscreen .play-heading h1 { font-size: 20px; }
+#play-screen:fullscreen .level-progress, #play-screen:fullscreen .keyboard-help { display: none; }
+.controls-detached #play-screen:fullscreen .arena-column { width: min(100%, max(500px, calc((100dvh - 340px) * 10 / 7))); }
+#play-screen:fullscreen .scoreboard { min-height: 54px; padding-block: 8px; }
+.arena-overlay { z-index: 4; background: #faf9f0ed; }
+.result-card h2 { color: #254c43; }
+.result-card p:not(.eyebrow) { color: #61765b; }
+@keyframes announcement-in { from { opacity: 0; margin-top: 6px; } to { opacity: 1; margin-top: 0; } }
+@media (max-width: 1150px) {
+  .game-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; }
+  .control-panel { padding: 18px; }
+  .play-heading { gap: 14px; }
+  .play-tools { gap: 6px; }
+  .scoreboard { padding: 12px; gap: 12px; }
+}
+@media (max-width: 900px) {
+  .game-layout { grid-template-columns: 1fr; }
+  .control-deck { max-width: 680px; margin: auto; }
+  .level-progress { gap: 3px; }
+  .level-progress > button { font-size: 10px; padding: 9px 7px; gap: 5px; }
+  .play-heading { flex-wrap: wrap; }
+  .play-tools { justify-content: flex-start; }
+}
+@media (max-width: 520px) {
+  .site-header { height: 70px; }
+  .site-header, main, .site-footer { padding-inline: 16px; }
+  .window-option { padding: 12px; }
+  .window-icon { display: none; }
+  .level-progress > button { justify-content: center; font-size: 0; padding: 8px; }
+  .level-progress .current { font-size: 10px; }
+  .level-progress b { font-size: 12px; }
+  .play-tools { justify-content: flex-start; gap: 6px; }
+  .play-heading h1 { font-size: 23px; }
+  .scoreboard { gap: 8px; }
+  .player-summary strong { font-size: 11px; }
+  .player-summary > div > span { font-size: 9px; }
+  .arena-footer { font-size: 10px; }
+  .controller-window { padding: 10px; }
+  .controller-window .control-panel { padding: 18px; }
+  .control-heading { padding: 16px; }
+  .control-context { padding-inline: 16px; }
+  .camera-panel { padding: 16px; }
+  .bird-card .stock-count kbd { display: inline-flex; }
+  #play-screen:fullscreen { padding-inline: 12px; }
+  .controls-detached #play-screen:fullscreen .arena-column { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .turn-announcement { animation: none; } }

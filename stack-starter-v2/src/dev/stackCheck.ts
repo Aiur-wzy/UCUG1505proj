@@ -26,32 +26,32 @@ function fail(message:string){
 function ensureWorker():Promise<void>{
   if(init)return init;
   window.__stackCheck.error=null;
-  status.textContent='正在初始化本地 OpenCV Worker';
+  status.textContent='Starting local OpenCV worker';
   init=new Promise<void>((resolve,reject)=>{
     resolveInit=resolve;rejectInit=reject;
     const instance=new Worker(new URL('generated/vision.worker.js',document.baseURI));
     worker=instance;
-    instance.onerror=(e)=>fail('Worker 错误：'+e.message);
+    instance.onerror=(e)=>fail('Worker error: '+e.message);
     instance.onmessage=(event:MessageEvent<VisionResponse>)=>{
       const message=event.data;
       const messageGeneration=message.kind==='RESULT'?message.token.generation:message.generation;
       if(messageGeneration!==generation)return;
       if(message.kind==='READY'){
-        clearTimeout(initTimer);status.textContent='OpenCV '+message.opencvVersion+' Worker 已就绪';
+        clearTimeout(initTimer);status.textContent='OpenCV '+message.opencvVersion+' worker ready';
         resolveInit?.();resolveInit=null;rejectInit=null;
       }else if(message.kind==='RESULT'){
         if(message.token.frameId!==activeFrame)return;
         clearTimeout(frameTimer);busy=false;
         const age=performance.now()-message.token.sampleAtMs;
-        if(age>250){status.textContent='丢弃过期结果：'+age.toFixed(0)+' ms';return;}
+        if(age>250){status.textContent='Discarded stale result: '+age.toFixed(0)+' ms';return;}
         window.__stackCheck.lastResult=message;
-        status.textContent=`识别完成 · ${message.processingMs.toFixed(1)} ms 计算 · ${age.toFixed(1)} ms 采样至接收`;
+        status.textContent=`Tracking complete · ${message.processingMs.toFixed(1)} ms processing · ${age.toFixed(1)} ms sample-to-receive`;
         result.textContent=JSON.stringify({frameId:message.token.frameId,candidates:message.candidates},null,2);
       }else if(message.kind==='ERROR')fail(message.code+'：'+message.message);
     };
     const request:VisionRequest={kind:'INIT',protocol:'1.0',generation,configVersion:1,opencvUrl:new URL('vendor/opencv/opencv-4.13.0.js',document.baseURI).href,config};
     instance.postMessage(request);
-    initTimer=setTimeout(()=>fail('OpenCV 初始化超过 15 秒；检查本地文件后重试'),15000);
+    initTimer=setTimeout(()=>fail('OpenCV startup exceeded 15 seconds. Check local files and retry'),15000);
   });
   return init;
 }
@@ -66,11 +66,11 @@ async function sendFrame(source:HTMLCanvasElement|HTMLVideoElement){
     activeFrame=token.frameId;
     const request:VisionRequest={kind:'FRAME',token,bitmap};
     targetWorker.postMessage(request,[bitmap]);
-    frameTimer=setTimeout(()=>fail('视觉计算超过 1 秒，请停止后重试；游戏仍可操作'),1000);
-  }catch(error){fail('图像采样失败：'+String(error));}
+    frameTimer=setTimeout(()=>fail('Vision exceeded one second. Restart tracking; game input remains available'),1000);
+  }catch(error){fail('Image sampling failed: '+String(error));}
 }
 document.querySelector('#synthetic')!.addEventListener('click',async()=>{
-  if(cameraRunning || cameraStarting){status.textContent='请先停止摄像头，再测试合成图';return;}
+  if(cameraRunning || cameraStarting){status.textContent='Stop the camera before testing a synthetic image';return;}
   try{
     await ensureWorker();
     ctx.fillStyle='#172c3b';ctx.fillRect(0,0,320,240);
@@ -96,17 +96,17 @@ document.querySelector('#camera')!.addEventListener('click',async()=>{
     if(requestToken!==cameraToken){stream.getTracks().forEach(t=>t.stop());return;}
     video.style.display='block';sample.style.display='none';cameraRunning=true;lastCapture=-Infinity;
     videoLoop(performance.now());
-  }catch(error){status.textContent='摄像头未启动：'+String(error);cameraStream?.getTracks().forEach(t=>t.stop());cameraStream=null;}
+  }catch(error){status.textContent='Camera did not start: '+String(error);cameraStream?.getTracks().forEach(t=>t.stop());cameraStream=null;}
   finally{cameraStarting=false;}
 });
 function stopVision(){
   cameraToken++;cameraRunning=false;cameraStarting=false;
   cameraStream?.getTracks().forEach(t=>t.stop());cameraStream=null;video.srcObject=null;
   video.style.display='none';sample.style.display='block';
-  rejectInit?.(new Error('视觉已停止'));rejectInit=null;resolveInit=null;
+  rejectInit?.(new Error('Vision stopped'));rejectInit=null;resolveInit=null;
   clearTimeout(initTimer);clearTimeout(frameTimer);
   worker?.terminate();worker=null;init=null;busy=false;generation++;
-  status.textContent='视觉已停止；可以重新测试';
+  status.textContent='Vision stopped. Ready to test again';
 }
 document.querySelector('#stop')!.addEventListener('click',stopVision);
 window.addEventListener('pagehide',stopVision);

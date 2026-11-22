@@ -17,17 +17,17 @@ export class CalibrationSampler {
   }
   finish(): { angle: number; distance: number } {
     const first = this.samples[0], last = this.samples.at(-1);
-    if (!first || !last || last.atMs - first.atMs < defaults.calibration.sampleMs || this.samples.length < 8) throw new Error('请连续保持姿势 1 秒');
+    if (!first || !last || last.atMs - first.atMs < defaults.calibration.sampleMs || this.samples.length < 8) throw new Error('Hold this pose for one full second');
     const angles = this.samples.map(s => wrapDeg(s.angle - first.angle));
     const distances = this.samples.map(s => s.distance);
-    if (Math.max(...angles) - Math.min(...angles) > 12 || Math.max(...distances) - Math.min(...distances) > 0.035) throw new Error('姿势变化较大，请保持不动后重新采样');
+    if (Math.max(...angles) - Math.min(...angles) > 12 || Math.max(...distances) - Math.min(...distances) > 0.035) throw new Error('Pose changed too much. Hold still and sample again');
     return { angle: wrapDeg(first.angle + angles.reduce((a, b) => a + b, 0) / angles.length), distance: distances.reduce((a, b) => a + b, 0) / distances.length };
   }
 }
 export function makeProfile(playerId: PlayerId, version: number, mode: GloveMode, config: VisionConfig,
   theta0Deg: number, dClose: number, dFar: number, sign: 1 | -1): CalibrationProfile {
-  if (![theta0Deg, dClose, dFar].every(Number.isFinite)) throw new Error('校准数据不完整');
-  if (dClose < defaults.calibration.minimumCloseDistanceWidthRatio) throw new Error('近距离过小，请让两只手套保持可分离');
-  if (dFar - dClose < defaults.calibration.minimumSpanWidthRatio) throw new Error('远近距离差不足，请重新采集远距离');
+  if (![theta0Deg, dClose, dFar].every(Number.isFinite)) throw new Error('Calibration data is incomplete');
+  if (dClose < defaults.calibration.minimumCloseDistanceWidthRatio) throw new Error('Close distance is too small. Keep both gloves distinct');
+  if (dFar - dClose < defaults.calibration.minimumSpanWidthRatio) throw new Error('Distance span is too small. Capture the far pose again');
   return { playerId, version, mode, config: structuredClone(config), theta0Deg, dClose, dFar, sign };
 }

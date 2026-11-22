@@ -19,12 +19,12 @@ export function sampleHue(pixels: Uint8ClampedArray): number {
     const raw = max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
     const angle = raw * Math.PI / 3; sx += Math.cos(angle); sy += Math.sin(angle); count++;
   }
-  if (count < 9 || Math.hypot(sx, sy) / count < 0.8) throw new Error('取色区域不够鲜明，请点击手套中央并避开高光');
+  if (count < 9 || Math.hypot(sx, sy) / count < 0.8) throw new Error('Color is unclear. Sample the center of the glove, away from highlights');
   return (Math.atan2(sy, sx) * 180 / Math.PI + 360) % 360;
 }
 export function validateColors(config: VisionConfig, mode: GloveMode): void {
   const [a, b] = config.colors;
   if (mode === 'red-green' && hueDistance(a.hueDeg, b.hueDeg) < Math.max(defaults.vision.minimumColorSeparationDeg, a.halfWidthDeg + b.halfWidthDeg)) {
-    throw new Error('红绿模式需要两种可区分颜色；两只绿色手套请切换到双绿模式');
+    throw new Error('Red/green mode needs distinct colors. Select two-green mode for matching gloves');
   }
 }

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import defaults from '../../shared/defaults.json';
-import type { BallSnapshot, PhysicsPort, Point, ShotRequest } from '../core/gameState';
+import type { BallSnapshot, Mode, PhysicsPort, Point, ShotRequest } from '../core/gameState';
 import { advanceEffect, newEffect, radialImpulse } from './effects';
 import type { EffectState } from './effects';
 import { isOutOfPlay, launchVelocity } from './shotMath';
@@ -8,6 +8,10 @@ import { isSlow, Settling } from './settling';
 import { attachSticky, finishSticky, newSticky, shouldReleaseSticky } from './sticky';
 import type { StickyState } from './sticky';
 import { reflectWalls } from './walls';
+import type { PolygonObstacle } from '../core/geometry';
+import { rinkFor } from '../config/rink';
+import { polygonCentroid } from '../core/geometry';
+import { obstacleContact, reflectObstacle, sweepObstacles } from './obstacles';
 
 type Body = ReturnType<Phaser.Physics.Matter.Factory['circle']>;
 type Constraint = ReturnType<Phaser.Physics.Matter.Factory['constraint']>;
@@ -19,6 +23,7 @@ interface StickyLink {
 export interface WorldBall extends BallSnapshot { body: Body; effect: EffectState; sticky: StickyState | null; trail: Point[] }
 export class PhysicsWorld implements PhysicsPort {
   readonly balls: WorldBall[] = [];
+  private rink = rinkFor('solo');
   private accumulator = 0;
   private elapsed = 0;
   private paused = false;
@@ -27,24 +32,61 @@ export class PhysicsWorld implements PhysicsPort {
   private warned = false;
   private links = new Map<string, StickyLink>();
   private anchored = new Set<WorldBall>();
+  private obstacles: PolygonObstacle[] = [];
+  private obstacleBodies: Body[] = [];
   constructor(private scene: Phaser.Scene,
     private onComplete: (sessionId: string, shotId: string, balls: BallSnapshot[]) => void,
     private onDiagnostic: (message: string) => void) {
     scene.matter.world.autoUpdate = false;
     scene.matter.world.setGravity(0, 0);
-    const { width, height, walls } = defaults.world;
-    scene.matter.world.setBounds(0, 0, width, height, walls.thickness, walls.left, walls.right, walls.top, walls.bottom);
-    for (const wall of Object.values(scene.matter.world.walls)) if (wall) {
+    this.setRink('solo');
+    scene.matter.world.on('collisionstart', this.onCollision);
+  }
+  setRink(mode: Mode): void {
+    this.rink = rinkFor(mode);
+    const { width, height, walls } = this.rink;
+    this.scene.matter.world.setBounds(0, 0, width, height, walls.thickness, walls.left, walls.right, walls.top, walls.bottom);
+    for (const wall of Object.values(this.scene.matter.world.walls)) if (wall) {
       wall.restitution = defaults.physics.wallRestitution;
-      // Resolve the three rink edges explicitly, bypassing Matter's low-speed
-      // resting-contact response. These bodies remain available as sensors.
       wall.isSensor = true;
     }
-    scene.matter.world.on('collisionstart', this.onCollision);
+  }
+  setObstacles(obstacles: PolygonObstacle[]): void {
+    for (const body of this.obstacleBodies) this.scene.matter.world.remove(body);
+    this.obstacleBodies = []; this.obstacles = structuredClone(obstacles);
+    for (const obstacle of this.obstacles) {
+      // Convex sensors preserve notches. Only the external outline participates
+      // in analytical collision response, so shared internal seams never bounce.
+      for (const [index, vertices] of (obstacle.parts ?? [obstacle.vertices]).entries()) {
+        const center = polygonCentroid(vertices);
+        this.obstacleBodies.push(this.scene.matter.add.fromVertices(center.x, center.y, vertices.map(vertex => ({ ...vertex })), {
+          isStatic: true, isSensor: true, friction: 0, frictionStatic: 0,
+          restitution: defaults.physics.wallRestitution, label: obstacle.parts ? `${obstacle.id}-part-${index + 1}` : obstacle.id,
+        }));
+      }
+    }
+  }
+  seedBalls(balls: BallSnapshot[]): void {
+    if (this.activeShot || this.balls.length) throw new Error('Initial birds require an empty round');
+    try {
+      for (const ball of balls) {
+        if (this.obstacles.some(obstacle => (obstacleContact(ball, ball.radius, obstacle)?.depth ?? 0) > 1e-7)) throw new Error('Initial bird overlaps an obstacle');
+        const body = this.scene.matter.add.circle(ball.x, ball.y, ball.radius, {
+          frictionAir: defaults.physics.frictionAir, restitution: defaults.physics.restitution,
+          friction: 0, frictionStatic: 0, label: ball.id,
+        });
+        const effect = newEffect(ball.typeId); effect.phase = 'done';
+        this.balls.push({ ...ball, body, effect, sticky: null, trail: [] });
+      }
+    } catch (error) {
+      for (const ball of this.balls) this.scene.matter.world.remove(ball.body);
+      this.balls.length = 0; throw error;
+    }
   }
   spawn(shot: ShotRequest): void {
     if (this.activeShot) throw new Error('A shot is already resolving');
     if (this.balls.some(ball => ball.id === shot.shotId)) throw new Error('Shot already exists');
+    if (this.obstacles.some(obstacle => obstacleContact(shot.origin, defaults.world.ballRadius, obstacle))) throw new Error('Launch origin overlaps an obstacle');
     if (this.balls.some(ball => ball.inPlay && Math.hypot(ball.x - shot.origin.x, ball.y - shot.origin.y) < ball.radius + defaults.world.ballRadius)) throw new Error('Launch origin is occupied');
     let body: Body | undefined;
     try {
@@ -148,7 +190,9 @@ export class PhysicsWorld implements PhysicsPort {
     while (this.accumulator + 1e-7 >= stepMs && this.activeShot) { this.accumulator -= stepMs; this.step(stepMs); }
   }
   private step(delta: number): void {
+    const previous = new Map(this.balls.filter(ball => ball.inPlay).map(ball => [ball.id, { ...ball.body.position }]));
     this.scene.matter.world.step(delta);
+    this.resolveObstacles(previous);
     this.resolveWalls();
     this.elapsed += delta;
     for (const ball of this.balls) {
@@ -158,7 +202,7 @@ export class PhysicsWorld implements PhysicsPort {
         ball.trail.push({ x: ball.x, y: ball.y });
         if (ball.trail.length > 20) ball.trail.shift();
       } else ball.trail.shift();
-      if (isOutOfPlay(ball)) {
+      if (isOutOfPlay(ball, this.rink)) {
         ball.inPlay = false; ball.trail = []; this.releaseLinksFor(ball.id);
         if (ball.sticky) finishSticky(ball.sticky);
         this.scene.matter.world.remove(ball.body);
@@ -191,7 +235,7 @@ export class PhysicsWorld implements PhysicsPort {
       const shot = this.activeShot; this.activeShot = null; this.accumulator = 0;
       this.onComplete(shot.sessionId, shot.shotId, this.snapshot());
     } else if (!this.warned && this.elapsed > defaults.physics.diagnosticTimeoutMs) {
-      this.warned = true; this.onDiagnostic('小鸟仍未停稳。可以继续等待，或重试本局；尚未结算。');
+      this.warned = true; this.onDiagnostic('The birds are still moving. Keep waiting or restart the round; scoring is pending.');
     }
   }
   private resolveWalls(): void {
@@ -212,7 +256,7 @@ export class PhysicsWorld implements PhysicsPort {
         minX: Math.min(...members.map(member => member.body.position.x - member.radius)),
         maxX: Math.max(...members.map(member => member.body.position.x + member.radius)),
         minY: Math.min(...members.map(member => member.body.position.y - member.radius)),
-      }, incoming, coefficients);
+      }, incoming, coefficients, this.rink);
       for (const member of members) {
         if (result.shift.x || result.shift.y) this.scene.matter.body.translate(member.body, result.shift);
         if (result.hits.length) this.scene.matter.body.setVelocity(member.body, {
@@ -223,6 +267,46 @@ export class PhysicsWorld implements PhysicsPort {
       if (result.hits.length) this.scene.events.emit('wallbounce');
     }
   }
+  private resolveObstacles(previous: Map<string, Point>): void {
+    if (!this.obstacles.length) return;
+    const processed = new Set<string>();
+    for (const ball of this.balls) {
+      if (!ball.inPlay || ball.body.isStatic || processed.has(ball.id)) continue;
+      const entry = [...this.links.entries()].find(([id, link]) => id === ball.id || link.targetId === ball.id);
+      const members = entry ? this.balls.filter(other => other.inPlay && (other.id === entry[0] || other.id === entry[1].targetId)) : [ball];
+      for (const member of members) processed.add(member.id);
+      if (members.some(member => member.body.isStatic)) continue;
+      const shift = (offset: Point) => { for (const member of members) this.scene.matter.body.translate(member.body, offset); };
+      const bounce = (normal: Point) => {
+        const mass = members.reduce((sum, member) => sum + member.body.mass, 0);
+        const incoming = members.reduce((sum, member) => ({ x: sum.x + member.body.velocity.x * member.body.mass / mass, y: sum.y + member.body.velocity.y * member.body.mass / mass }), { x: 0, y: 0 });
+        const reflected = reflectObstacle(incoming, normal);
+        if (Math.hypot(reflected.x - incoming.x, reflected.y - incoming.y) < 1e-9) return;
+        for (const member of members) this.scene.matter.body.setVelocity(member.body, {
+          x: member.body.velocity.x + reflected.x - incoming.x, y: member.body.velocity.y + reflected.y - incoming.y,
+        });
+        this.scene.events.emit('wallbounce');
+      };
+      let first: { t: number; normal: Point; move: Point } | null = null;
+      for (const member of members) {
+        const start = previous.get(member.id)!;
+        const move = { x: member.body.position.x - start.x, y: member.body.position.y - start.y };
+        const hit = sweepObstacles(start, move, member.radius, this.obstacles);
+        if (hit && (!first || hit.t < first.t)) first = { ...hit, move };
+      }
+      if (first) {
+        shift({ x: -first.move.x * (1 - first.t) + first.normal.x * 1e-6, y: -first.move.y * (1 - first.t) + first.normal.y * 1e-6 });
+        bounce(first.normal);
+      }
+      // Correct contact overlap from bird collisions without breaking a sticky pair.
+      for (let pass = 0; pass < 3; pass++) for (const member of members) for (const obstacle of this.obstacles) {
+        const contact = obstacleContact(member.body.position, member.radius, obstacle);
+        if (!contact) continue;
+        if (contact.depth > 0) shift({ x: contact.normal.x * (contact.depth + 1e-6), y: contact.normal.y * (contact.depth + 1e-6) });
+        bounce(contact.normal);
+      }
+    }
+  }
   reset(): void {
     for (const id of this.links.keys()) this.releaseLink(id);
     for (const ball of this.balls) {
@@ -230,6 +314,7 @@ export class PhysicsWorld implements PhysicsPort {
       if (ball.inPlay) this.scene.matter.world.remove(ball.body);
     }
     this.balls.length = 0; this.activeShot = null; this.accumulator = 0; this.elapsed = 0; this.warned = false; this.settling.reset();
+    this.setObstacles([]);
   }
   destroy(): void { this.reset(); this.scene.matter.world.off('collisionstart', this.onCollision); }
 }

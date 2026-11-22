@@ -1,7 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { MotionGestures } from '../../src/motion/gestures';
 import { context, observation } from './helpers';
+const targets = ['normal', 'repel', 'attract', 'sticky'].map((id, i) => ({ id, left: .65, right: .75, top: .2 + i * .15, bottom: .3 + i * .15 }));
 describe('phase-one hybrid input', () => {
+  it.each(targets)('hovers and selects visible vertical target $id using height-normalized camera coordinates', target => {
+    const g = new MotionGestures(), c = context();
+    const midpoint = { x: .7, y: (target.top + target.bottom) / 2 * .75 };
+    expect(g.update(c, observation(0, { midpoint, r: .6 }), targets)).toMatchObject({ focusedBallId: target.id, intent: null, holdProgress01: 0 });
+    for (let t = 50; t < 600; t += 50) expect(g.update(c, observation(t, { midpoint }), targets).intent).toBeNull();
+    expect(g.update(c, observation(600, { midpoint }), targets).intent).toEqual({ type: 'SELECT_BALL', payload: { ballTypeId: target.id } });
+  });
+  it('clears hover and dwell outside visible cards, including gaps and empty or resized layouts', () => {
+    const g = new MotionGestures(), c = context(), midpoint = { x: .7, y: .25 * .75 };
+    for (let t = 0; t <= 400; t += 50) g.update(c, observation(t, { midpoint }), targets);
+    expect(g.update(c, observation(450, { midpoint: { x: .4, y: midpoint.y } }), targets).focusedBallId).toBeNull();
+    expect(g.update(c, observation(500, { midpoint }), targets).holdProgress01).toBe(0);
+    expect(g.update(c, observation(550, { midpoint: { x: .7, y: .325 * .75 } }), targets).focusedBallId).toBeNull();
+    expect(g.update(c, observation(600, { midpoint }), []).focusedBallId).toBeNull();
+    expect(g.update(c, observation(650, { midpoint }), targets.map(t => ({ ...t, left: .8, right: .9 }))).focusedBallId).toBeNull();
+  });
+  it('previews used birds without selecting them', () => {
+    const g = new MotionGestures(), c = context(); c.ballOptions[0].remaining = 0;
+    for (let t = 0; t <= 1000; t += 50) expect(g.update(c, observation(t, { midpoint: { x: .7, y: .25 * .75 } }), targets)).toMatchObject({ focusedBallId: 'normal', intent: null, holdProgress01: 0 });
+  });
   it('dwell selects once after 600ms, including slot hysteresis', () => {
     const g = new MotionGestures(), c = context();
     for (let t = 0; t < 600; t += 50) expect(g.update(c, observation(t)).intent).toBeNull();

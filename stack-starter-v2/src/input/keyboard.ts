@@ -1,18 +1,20 @@
 import type { CommandType, ResultReason } from '../shared/contract';
+import { rinkFor } from '../game/config/rink';
 import { clampShot } from '../game/physics/shotMath';
 import { InputHost } from './inputHost';
 import type { CommandPayloads } from './inputHost';
 
 export const resultMessages: Record<ResultReason, string> = {
-  OK: '', VERSION_MISMATCH: '输入版本不匹配，请重新加载。', SESSION_MISMATCH: '这条操作属于上一局。',
-  STALE_CONTEXT: '回合已更新，请重新操作。', INACTIVE_SOURCE: '请先接管瞄准。', INPUT_DISABLED: '请等待当前投掷结束。',
-  WRONG_PHASE: '请按选球、瞄准、锁定、发射的顺序操作。', INVALID_PAYLOAD: '输入参数无效。', STALE_INPUT: '输入已过期，请重新操作。',
-  OUT_OF_STOCK: '这种球已用完。', TRACKING_UNREADY: '手套尚未就绪，仍可用键鼠操作。', PREVIEW_UNREADY: '请先调整瞄准。',
-  ACTION_DISABLED: '这个手套动作尚未开启，请用键盘确认。', ID_REUSE: '重复的操作编号，已阻止执行。',
+  OK: '', VERSION_MISMATCH: 'Input version mismatch. Please reload.', SESSION_MISMATCH: 'This input belongs to the previous game.',
+  STALE_CONTEXT: 'The turn changed. Please try again.', INACTIVE_SOURCE: 'Take control of aiming first.', INPUT_DISABLED: 'Wait for the current throw to settle.',
+  WRONG_PHASE: 'Choose a bird, aim, lock, then launch.', INVALID_PAYLOAD: 'Invalid input values.', STALE_INPUT: 'Input expired. Please try again.',
+  OUT_OF_STOCK: 'This bird has already flown.', TRACKING_UNREADY: 'Gloves are not ready. Keyboard controls still work.', PREVIEW_UNREADY: 'Adjust your aim first.',
+  ACTION_DISABLED: 'This glove action is disabled. Confirm with the keyboard.', ID_REUSE: 'Duplicate input blocked.',
 };
 export class KeyboardInput {
+  private auxiliary: Window | null = null;
   constructor(private host: InputHost, private canvas: HTMLCanvasElement, private notice: (text: string) => void) {
-    canvas.tabIndex = 0; canvas.setAttribute('aria-label', '投掷场地。数字选球，方向键瞄准，Enter 锁定，空格发射，Esc 取消。');
+    canvas.tabIndex = 0; canvas.setAttribute('aria-label', 'Rink. Number keys choose a bird. Arrows aim. Enter locks. Space launches. Esc cancels.');
     window.addEventListener('keydown', this.onKey);
     canvas.addEventListener('pointerdown', this.onFocus);
     canvas.addEventListener('pointermove', this.onPointer);
@@ -20,9 +22,17 @@ export class KeyboardInput {
   }
   send<T extends CommandType>(type: T, payload: CommandPayloads[T]): void {
     try { const result = this.host.submit(this.host.command<T>(type, payload)); if (!result.accepted) this.notice(resultMessages[result.reason]); }
-    catch (error) { console.error('Shot command failed', error); this.notice('投掷未能创建，库存已保留。请重试本局。'); }
+    catch (error) { console.error('Shot command failed', error); this.notice('Could not launch. Your bird is still available. Restart this round.'); }
   }
-  focus(): void { this.canvas.focus({ preventScroll: true }); }
+  focus(): void {
+    if (this.auxiliary && !this.auxiliary.closed && this.auxiliary.document.hasFocus()) this.auxiliary.document.body.focus({ preventScroll: true });
+    else this.canvas.focus({ preventScroll: true });
+  }
+  setAuxiliaryWindow(popup: Window | null): void {
+    this.auxiliary?.removeEventListener('keydown', this.onKey);
+    this.auxiliary = popup;
+    popup?.addEventListener('keydown', this.onKey);
+  }
   private onFocus = () => this.focus();
   private onKey = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
@@ -52,8 +62,8 @@ export class KeyboardInput {
   private onPointer = (event: PointerEvent) => {
     const state = this.host.getSnapshot(), context = state.context;
     if (!context.inputEnabled || context.phase !== 'adjust' || context.previewSource !== 'keyboard' || !state.origin) return;
-    const bounds = this.canvas.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) / bounds.width * 1000, y = (event.clientY - bounds.top) / bounds.height * 700;
+    const bounds = this.canvas.getBoundingClientRect(), rink = rinkFor(state.mode);
+    const x = (event.clientX - bounds.left) / bounds.width * rink.width, y = (event.clientY - bounds.top) / bounds.height * rink.height;
     this.send('PREVIEW_SHOT', clampShot({ aimDeg: Math.atan2(x - state.origin.x, state.origin.y - y) * 180 / Math.PI, power01: context.previewShot!.power01 }));
   };
   private onWheel = (event: WheelEvent) => {
@@ -65,6 +75,7 @@ export class KeyboardInput {
     if (latest.phase === 'adjust') this.send('PREVIEW_SHOT', clampShot({ ...latest.previewShot!, power01: latest.previewShot!.power01 - Math.sign(event.deltaY) * 0.05 }));
   };
   destroy(): void {
+    this.setAuxiliaryWindow(null);
     window.removeEventListener('keydown', this.onKey);
     this.canvas.removeEventListener('pointerdown', this.onFocus); this.canvas.removeEventListener('pointermove', this.onPointer); this.canvas.removeEventListener('wheel', this.onWheel);
   }

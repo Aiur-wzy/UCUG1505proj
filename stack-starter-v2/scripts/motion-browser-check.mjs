@@ -152,14 +152,44 @@ try {
   record('synthetic MediaStream exercises video.play, camera frame capture and track shutdown (no physical camera)');
   await page.goto(`${base}/dev/game.html`);
   await page.locator('#start-game:not([disabled])').waitFor();
+  await page.locator('#separate-windows').uncheck();
   await page.locator('#input-select').selectOption('motion'); await page.locator('#start-game').click();
   await page.locator('[data-action="synthetic"]').click(); await calibrate();
   await page.locator('[data-sim="distance"]').fill('50');
   await page.waitForFunction(() => window.__flockDebug.host.getContext().motionEnabled, undefined, { timeout: 10000 });
+  await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
+  // Use real game-window card rectangles, even though calibration lives farther down the page.
+  const overBird = async id => {
+    const center = await page.locator(`[data-ball="${id}"]`).evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return { midpointX: (rect.left + rect.width / 2) / innerWidth * 320, midpointY: (rect.top + rect.height / 2) / innerHeight * 240 };
+    });
+    await tween(center);
+  };
+  await tween({ distance: 85 });
+  for (const id of ['normal', 'repel', 'attract', 'sticky']) {
+    await overBird(id);
+    await page.locator(`#bird-info-${id}`).waitFor({ state: 'visible' });
+    assert.equal(await page.locator(`[data-ball="${id}"]`).evaluate(element => element.classList.contains('glove-focused')), true);
+    assert.equal(await page.evaluate(() => window.__flockDebug.host.getContext().phase), 'select');
+    assert.equal(await page.locator('.bird-tooltip:visible').count(), 1);
+  }
+  await page.screenshot({ path: path.join(output, '04-glove-ability.png'), fullPage: false });
+  await tween({ midpointX: 160, midpointY: 125 });
+  await page.waitForFunction(() => document.querySelectorAll('.bird-tooltip:not([hidden])').length === 0);
+  await page.locator('[data-sim="hideGuide"]').evaluate(input => { input.checked = true; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => !window.__flockDebug.host.getContext().motionEnabled);
+  assert.equal(await page.locator('.bird-tooltip:visible').count(), 0);
+  await page.locator('[data-sim="hideGuide"]').evaluate(input => { input.checked = false; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await tween({ distance: 50 });
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().motionEnabled);
+  await overBird('normal');
   await page.waitForFunction(() => window.__flockDebug.host.getContext().phase === 'adjust');
+  assert.equal(await page.evaluate(() => window.__flockDebug.host.getContext().selectedBallId), 'normal');
+  record('real glove pixels hover all four vertical cards, reveal matching ability bubbles, clear on exit/loss, and dwell-select the visible bird');
   await tween({ distance: 140, angle: 20 });
   await page.waitForFunction(() => window.__flockDebug.host.getContext().previewShot?.aimDeg > 15);
-  await page.locator('#game canvas').click({ position: { x: 300, y: 200 } }); await page.keyboard.press('Enter');
+  await page.locator('#game canvas').click({ position: { x: 10, y: 10 } }); await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => window.__flockDebug.host.getContext().phase), 'armed');
   await page.keyboard.press('Space');
   await page.waitForFunction(() => window.__flockDebug.host.getContext().phase === 'select', undefined, { timeout: 15000 });

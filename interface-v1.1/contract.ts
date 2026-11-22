@@ -101,11 +101,15 @@ export interface CalibrationResult {
   profileVersion: number;
   reason: string | null;
 }
+/** Visible bird hit rectangles in normalized game-viewport coordinates, both axes in [0,1]. */
+export interface BirdSelectionTarget { id: string; left: number; right: number; top: number; bottom: number }
 export interface MotionHost {
   now(): number;
   getContext(): ControlContext;
   submit(command: ControlCommand): CommandResult;
   report(feedback: InteractionFeedback): void;
+  /** Read current layout from the game window, including after resize or control detachment. */
+  getBirdSelectionTargets?(): BirdSelectionTarget[];
   /** Owned by game; its calibration/diagnostic contents are owned by motion. */
   cameraMount: HTMLElement;
 }

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import defaults from '../src/shared/defaults.json' with { type: 'json' };
+const bounds = defaults.world;
 
 /** Real Matter checks. Explicitly constructed edge fixtures are separated from legal host throws. */
 export async function checkWallAndSticky(page, record) {
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(bounds => {
     const d = window.__flockDebug, h = d.host, bodyApi = d.world.scene.matter.body;
     const types = ['normal', 'repel', 'attract', 'sticky'];
     const launch = (type, aim, power) => {
@@ -14,27 +16,27 @@ export async function checkWallAndSticky(page, record) {
     const edgeCases = [];
     for (const type of types) for (const wall of ['left', 'right', 'top']) {
       for (const [normal, tangent] of [[0.02, 0], [0.2, 0], [1, 0], [4, 0], [35, 0], [0.2, 5], [1, 20]]) {
-        h.start('solo');
-        const origin = wall === 'top' ? { x: 500, y: 18.01 } : { x: wall === 'left' ? 18.01 : 981.99, y: 350 };
+        h.start('solo', 0); d.world.setObstacles([]);
+        const origin = wall === 'top' ? { x: bounds.launch.x, y: 18.01 } : { x: wall === 'left' ? 18.01 : (bounds.width - 18.01), y: 350 };
         d.world.spawn({ sessionId: h.getContext().sessionId, shotId: 'edge-fixture', ownerId: 'A', typeId: type, origin, aimDeg: 0, power01: 0 });
         const ball = d.world.balls[0], axis = wall === 'top' ? 'y' : 'x', along = axis === 'x' ? 'y' : 'x', sign = wall === 'right' ? 1 : -1;
         bodyApi.setVelocity(ball.body, { [axis]: normal * sign, [along]: tangent });
         d.stepFrames(1);
         edgeCases.push({ type, wall, normal, tangent, returned: -ball.body.velocity[axis] * sign,
-          along: ball.body.velocity[along], inBounds: ball.x >= 18 && ball.x <= 982 && ball.y >= 18 });
+          along: ball.body.velocity[along], inBounds: ball.x >= 18 && ball.x <= (bounds.width - 18) && ball.y >= 18 });
       }
     }
     const corners = [];
     for (const type of types) for (const side of [-1, 1]) {
-      h.start('solo');
+      h.start('solo', 0); d.world.setObstacles([]);
       d.world.spawn({ sessionId: h.getContext().sessionId, shotId: 'corner-fixture', ownerId: 'A', typeId: type,
-        origin: { x: side < 0 ? 18.01 : 981.99, y: 18.01 }, aimDeg: 0, power01: 0 });
+        origin: { x: side < 0 ? 18.01 : (bounds.width - 18.01), y: 18.01 }, aimDeg: 0, power01: 0 });
       const ball = d.world.balls[0]; bodyApi.setVelocity(ball.body, { x: side * 0.2, y: -0.2 }); d.stepFrames(1);
       corners.push({ type, side, x: ball.x, y: ball.y, vx: ball.body.velocity.x, vy: ball.body.velocity.y });
     }
     const legal = [];
-    for (const type of types) for (const [wall, aim, power] of [['top', 0, 0.20], ['left', -90, 0.16], ['right', 90, 0.16], ['top', 0, 1], ['left', -90, 1], ['right', 90, 1]]) {
-      h.start('solo'); launch(type, aim, power);
+    for (const type of types) for (const [wall, aim, power] of [['top', 0, 0.33], ['left', -90, 0.25], ['right', 90, 0.25], ['top', 0, 1], ['left', -90, 1], ['right', 90, 1]]) {
+      h.start('solo', 0); d.world.setObstacles([]); launch(type, aim, power);
       const axis = wall === 'top' ? 'y' : 'x', sign = wall === 'right' ? 1 : -1, ball = d.world.balls[0];
       let bounced = false, before = 0, after = 0;
       for (let frame = 0; frame < 1000 && h.getContext().phase === 'resolving'; frame++) {
@@ -44,7 +46,7 @@ export async function checkWallAndSticky(page, record) {
       legal.push({ type, wall, power, bounced, before, after });
     }
     const pickup = () => {
-      h.start('solo'); launch('normal', 0, 0.11); d.stepFrames(1200); launch('sticky', 0, 0.14);
+      h.start('solo', 0); d.world.setObstacles([]); launch('normal', 0, 0.11); d.stepFrames(1200); launch('sticky', 0, 0.14);
       const originals = d.world.balls.map(ball => ({ body: ball.body, mass: ball.body.mass, inertia: ball.body.inertia, group: ball.body.collisionFilter.group }));
       let incoming;
       for (let i = 0; i < 1000 && d.world.balls[1].sticky.phase === 'ready'; i++) {
@@ -76,9 +78,9 @@ export async function checkWallAndSticky(page, record) {
     const pairWalls = [];
     for (const wall of ['left', 'right', 'top', 'corner']) {
       pickup();
-      const bounds = { left: Math.min(...d.world.balls.map(ball => ball.body.position.x)), right: Math.max(...d.world.balls.map(ball => ball.body.position.x)), top: Math.min(...d.world.balls.map(ball => ball.body.position.y)) };
-      const shift = { x: wall === 'left' || wall === 'corner' ? 18.01 - bounds.left : wall === 'right' ? 981.99 - bounds.right : 0,
-        y: wall === 'top' || wall === 'corner' ? 18.01 - bounds.top : 0 };
+      const footprint = { left: Math.min(...d.world.balls.map(ball => ball.body.position.x)), right: Math.max(...d.world.balls.map(ball => ball.body.position.x)), top: Math.min(...d.world.balls.map(ball => ball.body.position.y)) };
+      const shift = { x: wall === 'left' || wall === 'corner' ? 18.01 - footprint.left : wall === 'right' ? (bounds.width - 18.01) - footprint.right : 0,
+        y: wall === 'top' || wall === 'corner' ? 18.01 - footprint.top : 0 };
       const velocity = { x: wall === 'left' || wall === 'corner' ? -0.2 : wall === 'right' ? 0.2 : 0, y: wall === 'top' || wall === 'corner' ? -0.2 : 0 };
       for (const ball of d.world.balls) { bodyApi.translate(ball.body, shift); bodyApi.setVelocity(ball.body, velocity); }
       d.stepFrames(1);
@@ -87,18 +89,18 @@ export async function checkWallAndSticky(page, record) {
     const cleanup = [];
     for (const action of ['retry', 'rollback', 'exit']) {
       const setup = pickup();
-      if (action === 'retry') h.retry();
+      if (action === 'retry') h.retry(); d.world.setObstacles([]);
       if (action === 'rollback') d.world.rollback(d.world.balls[1].id);
       if (action === 'exit') {
-        const shift = 719 - Math.max(...d.world.balls.map(ball => ball.y));
+        const shift = (bounds.height + 19) - Math.max(...d.world.balls.map(ball => ball.y));
         for (const ball of d.world.balls) { bodyApi.translate(ball.body, { x: 0, y: shift }); bodyApi.setVelocity(ball.body, { x: 0, y: 2 }); }
         d.stepFrames(1);
       }
       cleanup.push({ action, restored: restored(setup), stickyInPlay: d.world.balls.find(ball => ball.typeId === 'sticky')?.inPlay ?? false });
     }
-    h.start('solo');
+    h.start('solo', 0); d.world.setObstacles([]);
     return { edgeCases, corners, legal, sticky, pairWalls, cleanup };
-  });
+  }, bounds);
   for (const row of result.edgeCases) {
     assert.ok(Math.abs(row.returned - row.normal * 0.985 * 0.85) < 1e-8, JSON.stringify(row));
     assert.ok(Math.abs(row.along - row.tangent * 0.985) < 1e-8, JSON.stringify(row));
@@ -107,7 +109,7 @@ export async function checkWallAndSticky(page, record) {
   for (const row of result.corners) {
     assert.ok(Math.abs(row.vx + row.side * 0.2 * 0.985 * 0.85) < 1e-8);
     assert.ok(Math.abs(row.vy - 0.2 * 0.985 * 0.85) < 1e-8);
-    assert.ok(row.x >= 18 && row.x <= 982 && row.y >= 18);
+    assert.ok(row.x >= 18 && row.x <= (bounds.width - 18) && row.y >= 18);
   }
   assert.equal(result.legal.every(row => row.bounced), true, JSON.stringify(result.legal));
   record('all four types rebound at low speed, grazing angles and corners: 92 edge fixtures and 24 legal throws', {
@@ -124,7 +126,7 @@ export async function checkWallAndSticky(page, record) {
   for (const row of result.pairWalls) {
     assert.equal(row.phase, 'attached'); assert.ok(Math.abs(row.mass - sticky.singleMass) < 1e-10);
     for (const ball of row.balls) {
-      assert.ok(ball.x >= 18 && ball.x <= 982 && ball.y >= 18);
+      assert.ok(ball.x >= 18 && ball.x <= (bounds.width - 18) && ball.y >= 18);
       const expectedX = row.wall === 'top' ? 0 : row.wall === 'right' ? -0.16745 : 0.16745;
       const expectedY = row.wall === 'top' || row.wall === 'corner' ? 0.16745 : 0;
       assert.ok(Math.hypot(ball.velocity.x - expectedX, ball.velocity.y - expectedY) < 1e-8, JSON.stringify(row));
