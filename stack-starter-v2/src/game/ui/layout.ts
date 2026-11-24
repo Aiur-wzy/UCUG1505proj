@@ -15,7 +15,7 @@ export function layout(debug: boolean): string {
         <div id="pause-overlay" class="arena-overlay" hidden><div><span class="eyebrow">TAKE A BREATHER</span><h2>A little time out.</h2><p>Your birds will wait. Lock your aim again when you resume.</p><button class="primary" data-action="pause">Resume ↗</button></div></div>
         <div id="result-overlay" class="arena-overlay result-overlay" hidden></div>
       </div>
-      <div class="arena-footer"><span><i class="status-dot"></i> <span id="field-status" role="status" aria-live="polite"></span></span></div>
+      <div class="arena-footer"></div>
       <div class="keyboard-help"><span><kbd>1</kbd>–<kbd>4</kbd> Choose</span><span><kbd>←</kbd><kbd>→</kbd> Aim</span><span><kbd>↑</kbd><kbd>↓</kbd> Power</span><span><kbd>Enter</kbd> Lock</span><span><kbd>Space</kbd> Launch</span><span><kbd>Esc</kbd> Cancel</span></div>
     </div><div id="controls-home"><section id="control-deck" class="control-deck" aria-label="Game controls">
       <header class="control-heading"><div><span class="eyebrow">FLIGHT CONTROL</span><h2>Flight control</h2></div><button id="dock-controls" class="secondary compact" data-action="dock-controls" hidden>↙ Dock controls</button></header>

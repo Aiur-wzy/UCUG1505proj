@@ -9,7 +9,7 @@ import { otherPlayer } from '../game/core/duelMode';
 import { findLaunchOrigin } from '../game/physics/shotMath';
 
 const allowed: Record<Phase, CommandType[]> = {
-  inactive: [], select: ['SELECT_BALL'], adjust: ['PREVIEW_SHOT', 'ARM_SHOT', 'CANCEL_SHOT'],
+  inactive: [], select: ['SELECT_BALL'], adjust: ['PREVIEW_SHOT', 'ARM_SHOT', 'COMMIT_SHOT', 'CANCEL_SHOT'],
   armed: ['FIRE', 'CANCEL_SHOT'], resolving: [],
 };
 const commandTypes = new Set(Object.values(allowed).flat());
@@ -46,6 +46,35 @@ export class InputHost implements MotionHost {
   private lastPreviewAt = -Infinity;
   private previewContext = -1;
   private armedAt = 0;
+  private contactPending: { id: string; contextId: number; values: { aimDeg: number; power01: number }; at: number } | null = null;
+  private contactHoldUntil = 0;
+  private previews: { at: number; values: { aimDeg: number; power01: number } }[] = [];
+  point?: (x: number, y: number, atMs: number) => void;
+  requestCalibration?: () => void;
+  contactSelection = (): boolean => !!this.state.context.contactEnabled;
+  setContactReady(ready: boolean): void {
+    if (!!this.state.context.contactEnabled === ready) return;
+    this.state.context.contactEnabled = ready;
+    this.clearContactCandidate();
+    if (!ready && this.state.context.phase === 'armed') { this.state.context.phase = 'adjust'; this.state.context.lockedShot = null; }
+    this.publish();
+  }
+  captureContact(id: string, before = this.now()): boolean {
+    const c = this.state.context;
+    if (!c.contactEnabled || !c.inputEnabled) return false;
+    if (c.phase === 'armed') { this.contactHoldUntil = this.now() + 3030; return true; }
+    if (c.phase !== 'adjust' || !c.previewShot || (c.previewSource === 'motion' && (!this.trackingReady() || this.previewContext !== c.contextId || !this.fresh(this.lastPreviewAt, defaults.transport.maxSampleAgeMs)))) return false;
+    const recent = this.previews.filter(p => p.at <= before && this.now() - p.at <= 200).at(-1);
+    if (c.previewSource === 'motion' && !recent) return false;
+    const values = recent?.values ?? c.previewShot;
+    this.contactPending = { id, contextId: c.contextId, values: { ...values }, at: this.now() };
+    c.pendingShot = { ...values }; this.publish(false); return true;
+  }
+  clearContactCandidate(): void {
+    this.contactPending = null; this.contactHoldUntil = 0;
+    if (this.state.context.pendingShot) { this.state.context.pendingShot = null; this.publish(false); }
+  }
+
   private publishing = false;
   private disposed = false;
 
@@ -56,10 +85,10 @@ export class InputHost implements MotionHost {
     this.makeSession = options.sessionId ?? (() => crypto.randomUUID());
     this.physics = options.physics;
     this.state = {
-      context: { protocolVersion: '1.1', sessionId: this.makeSession(), contextId: 0, turnId: 1,
+      context: { protocolVersion: '1.2', sessionId: this.makeSession(), contextId: 0, turnId: 1,
         scene: 'menu', phase: 'inactive', activePlayerId: null, previewSource: 'keyboard', inputEnabled: false, motionEnabled: false,
         allowedCommands: [], motionActionsEnabled: defaults.defaultMotionActionsEnabled as CommandType[], ballOptions: [], selectedBallId: null,
-        previewShot: null, lockedShot: null, limits: { ...defaults.shotLimits, powerMin01: 0, powerMax01: 1 } },
+        previewShot: null, lockedShot: null, pendingShot: null, contactEnabled: false, limits: { ...defaults.shotLimits, powerMin01: 0, powerMax01: 1 } },
       mode: 'solo', levelIndex: 0, firstPlayer: 'A', inventories: initialInventories(), origin: null,
       balls: [], currentShotId: null, shotsTaken: 0, paused: false, result: null, feedback: null, diagnostic: null,
     };
@@ -81,6 +110,7 @@ export class InputHost implements MotionHost {
   private publish(changedContext = true): void {
     const context = this.state.context;
     if (changedContext) {
+      this.contactPending = null; context.pendingShot = null; this.previews = []; this.contactHoldUntil = 0;
       context.contextId++;
       this.lastPreviewAt = -Infinity; this.previewContext = -1;
     }
@@ -136,10 +166,12 @@ export class InputHost implements MotionHost {
     Object.assign(this.state.context, { sessionId: this.makeSession(), scene: 'menu', phase: 'inactive', activePlayerId: null, lockedShot: null, previewShot: null, selectedBallId: null });
     this.clearTracking(); this.publish();
   }
+  private calibrationReturn: 'menu' | 'play' = 'play';
   setCalibrating(value: boolean): void {
     if (this.state.context.phase === 'resolving') return;
-    this.state.context.scene = value ? 'calibration' : 'play';
-    this.state.context.phase = value ? 'inactive' : this.state.context.selectedBallId ? 'adjust' : 'select';
+    if (value && this.state.context.scene !== 'calibration') this.calibrationReturn = this.state.context.scene === 'menu' ? 'menu' : 'play';
+    this.state.context.scene = value ? 'calibration' : this.calibrationReturn;
+    this.state.context.phase = value || this.calibrationReturn === 'menu' ? 'inactive' : this.state.context.selectedBallId ? 'adjust' : 'select';
     this.state.context.lockedShot = null; this.clearTracking(); this.publish();
   }
   setPaused(paused: boolean): void {
@@ -200,7 +232,7 @@ export class InputHost implements MotionHost {
   report(feedback: InteractionFeedback): void {
     if (this.disposed || this.publishing || !record(feedback)) return;
     const c = this.state.context;
-    if (feedback.protocolVersion !== '1.1' || feedback.sessionId !== c.sessionId || feedback.contextId !== c.contextId || feedback.playerId !== c.activePlayerId || feedback.source !== 'motion' || c.previewSource !== 'motion') return;
+    if (feedback.protocolVersion !== '1.2' || feedback.sessionId !== c.sessionId || feedback.contextId !== c.contextId || feedback.playerId !== c.activePlayerId || feedback.source !== 'motion' || c.previewSource !== 'motion') return;
     if (!finite(feedback.atMs) || !this.fresh(feedback.atMs, defaults.transport.maxFeedbackAgeMs) || (this.state.feedback && feedback.atMs < this.state.feedback.atMs)) return;
     if (![feedback.validPair, feedback.calibrated, feedback.rearmed].every(value => typeof value === 'boolean') || !finite(feedback.holdProgress01) || feedback.holdProgress01 < 0 || feedback.holdProgress01 > 1) return;
     this.state.feedback = clone(feedback);
@@ -209,14 +241,14 @@ export class InputHost implements MotionHost {
   tick(): void {
     if (this.disposed) return;
     let changed = this.updateMotionGate();
-    if (this.state.context.phase === 'armed' && this.now() - this.armedAt >= defaults.gesture.armedTimeoutMs) {
+    if (this.state.context.phase === 'armed' && this.now() - this.armedAt >= defaults.gesture.armedTimeoutMs && this.now() >= this.contactHoldUntil) {
       this.state.context.phase = 'adjust'; this.state.context.lockedShot = null; changed = true;
     }
     if (changed) this.publish();
   }
-  command<T extends CommandType>(type: T, payload: CommandPayloads[T], source: InputSource = 'keyboard'): ControlCommand {
+  command<T extends CommandType>(type: T, payload: CommandPayloads[T], source: import('../shared/contract').CommandSource = 'keyboard'): ControlCommand {
     const c = this.state.context;
-    return { protocolVersion: '1.1', sessionId: c.sessionId, contextId: c.contextId,
+    return { protocolVersion: '1.2', sessionId: c.sessionId, contextId: c.contextId,
       commandId: `${source}-${c.sessionId}-${++this.sequence}`, source, atMs: this.now(), type, payload } as ControlCommand;
   }
   submit(command: ControlCommand): CommandResult {
@@ -227,8 +259,8 @@ export class InputHost implements MotionHost {
       duplicate: false, contextId: this.state.context.contextId, phase: this.state.context.phase, ...(shotId ? { shotId } : {}),
     });
     if (!record(raw)) return receipt('INVALID_PAYLOAD');
-    if (raw.protocolVersion !== '1.1') return receipt('VERSION_MISMATCH');
-    if (typeof raw.sessionId !== 'string' || typeof raw.commandId !== 'string' || !raw.commandId || !Number.isSafeInteger(raw.contextId) || !finite(raw.atMs) || !commandTypes.has(raw.type as CommandType) || !['keyboard', 'motion'].includes(raw.source as string) || !record(raw.payload)) return receipt('INVALID_PAYLOAD');
+    if (raw.protocolVersion !== '1.2') return receipt('VERSION_MISMATCH');
+    if (typeof raw.sessionId !== 'string' || typeof raw.commandId !== 'string' || !raw.commandId || !Number.isSafeInteger(raw.contextId) || !finite(raw.atMs) || !commandTypes.has(raw.type as CommandType) || !['keyboard', 'motion', 'contact'].includes(raw.source as string) || !record(raw.payload)) return receipt('INVALID_PAYLOAD');
     if (command.sessionId !== this.state.context.sessionId) return receipt('SESSION_MISMATCH');
     const signature = fingerprint(command), cached = this.cache.get(command.commandId), failed = this.failedCommands.get(command.commandId);
     if (cached) return signature === cached.signature ? { ...cached.result, duplicate: true } : receipt('ID_REUSE');
@@ -243,6 +275,9 @@ export class InputHost implements MotionHost {
     if (command.contextId !== c.contextId) return finish('STALE_CONTEXT');
     if ((command.type === 'PREVIEW_SHOT' && command.source !== c.previewSource) || (command.source === 'motion' && c.previewSource !== 'motion')) return finish('INACTIVE_SOURCE');
     if (command.source === 'motion' && !c.motionActionsEnabled.includes(command.type)) return finish('ACTION_DISABLED');
+    if (command.source === 'contact' && !c.contactEnabled) return finish('INPUT_DISABLED');
+    if (command.source === 'contact' && c.previewSource === 'motion' && command.type !== 'CANCEL_SHOT' && !this.trackingReady()) return finish('TRACKING_UNREADY');
+    if (command.type === 'COMMIT_SHOT' && command.source !== 'contact') return finish('ACTION_DISABLED');
     if (!c.inputEnabled || this.disposed) return finish('INPUT_DISABLED');
     if (command.source === 'motion' && (!c.motionEnabled || this.state.feedback?.contextId !== c.contextId || !this.trackingReady())) return finish('TRACKING_UNREADY');
     if (!allowed[c.phase].includes(command.type)) return finish('WRONG_PHASE');
@@ -252,6 +287,7 @@ export class InputHost implements MotionHost {
       if (Object.keys(payload).length !== 2 || !finite(command.payload.aimDeg) || !finite(command.payload.power01) || command.payload.aimDeg < c.limits.aimMinDeg || command.payload.aimDeg > c.limits.aimMaxDeg || command.payload.power01 < 0 || command.payload.power01 > 1) return finish('INVALID_PAYLOAD');
       if (command.atMs <= this.lastPreviewAt) return finish('STALE_INPUT');
       c.previewShot = { ...command.payload }; this.lastPreviewAt = command.atMs; this.previewContext = c.contextId;
+      this.previews = [...this.previews.filter(p => command.atMs - p.at <= 200), { at: command.atMs, values: { ...command.payload } }].slice(-32);
       this.publish(false); return finish('OK');
     }
     if (command.type === 'SELECT_BALL') {
@@ -259,15 +295,22 @@ export class InputHost implements MotionHost {
       if (this.state.inventories[c.activePlayerId!][command.payload.ballTypeId] <= 0) return finish('OUT_OF_STOCK');
       c.selectedBallId = command.payload.ballTypeId; c.previewShot ??= { ...defaults.defaultShot }; c.phase = 'adjust';
     } else {
-      if (Object.keys(payload).length !== 0) return finish('INVALID_PAYLOAD');
+      const snapshotCommand = command.type === 'COMMIT_SHOT' || (command.type === 'ARM_SHOT' && command.source === 'contact');
+      if (snapshotCommand) {
+        if (Object.keys(payload).length !== 1 || !('snapshotId' in payload) || typeof payload.snapshotId !== 'string') return finish('INVALID_PAYLOAD');
+        const pending = this.contactPending;
+        if (!pending || pending.id !== payload.snapshotId || pending.contextId !== c.contextId || this.now() - pending.at > 630) return finish('PREVIEW_UNREADY');
+      } else if (Object.keys(payload).length !== 0) return finish('INVALID_PAYLOAD');
       if (command.type === 'ARM_SHOT') {
         if (!c.previewShot || (command.source === 'motion' && (this.previewContext !== c.contextId || !this.fresh(this.lastPreviewAt, defaults.transport.maxSampleAgeMs)))) return finish('PREVIEW_UNREADY');
-        c.lockedShot = { ...c.previewShot }; c.phase = 'armed'; this.armedAt = this.now();
+        c.lockedShot = { ...(snapshotCommand ? this.contactPending!.values : c.previewShot) }; c.phase = 'armed'; this.armedAt = this.now();
       } else if (command.type === 'CANCEL_SHOT') {
         if (c.phase === 'armed') c.phase = 'adjust';
         else { c.phase = 'select'; c.selectedBallId = null; }
         c.lockedShot = null;
-      } else if (command.type === 'FIRE') {
+      } else if (command.type === 'FIRE' || command.type === 'COMMIT_SHOT') {
+        if (command.type === 'FIRE' && this.now() - this.armedAt >= defaults.gesture.armedTimeoutMs) { c.phase = 'adjust'; c.lockedShot = null; this.publish(); return finish('STALE_INPUT'); }
+        if (command.type === 'COMMIT_SHOT') c.lockedShot = { ...this.contactPending!.values };
         if (!c.lockedShot || !c.selectedBallId || !isBallType(c.selectedBallId) || !this.state.origin) return finish('PREVIEW_UNREADY');
         if (this.state.inventories[c.activePlayerId!][c.selectedBallId] <= 0) return finish('OUT_OF_STOCK');
         const shotId = `${c.sessionId}-shot-${++this.shotSequence}`;
@@ -275,6 +318,7 @@ export class InputHost implements MotionHost {
         try { this.physics.spawn(shot); }
         catch (cause) {
           this.physics.rollback(shotId);
+          if (command.type === 'COMMIT_SHOT') c.lockedShot = null;
           const error = cause instanceof Error ? cause : new Error(String(cause));
           this.failedCommands.set(command.commandId, { signature, error });
           this.diagnostic('Launch failed. Restart the round. No bird was used.');

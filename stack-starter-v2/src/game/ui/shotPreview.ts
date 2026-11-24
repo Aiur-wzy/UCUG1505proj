@@ -5,9 +5,10 @@ import { levelFor, rinkFor } from '../config/rink';
 
 export function drawShotPreview(graphics: Phaser.GameObjects.Graphics, state: GameState, showPrediction = false): void {
   const rink = rinkFor(state.mode);
-  const context = state.context, origin = state.origin, shot = context.lockedShot ?? context.previewShot;
+  const context = state.context, origin = state.origin, shot = context.lockedShot ?? context.pendingShot ?? context.previewShot;
   if (!origin || !['select', 'adjust', 'armed'].includes(context.phase)) return;
-  const color = context.phase === 'armed' ? 0xd18b43 : 0x365d59;
+  const unavailable = context.previewSource === 'motion' && !context.motionEnabled;
+  const color = unavailable ? 0x999999 : context.phase === 'armed' || context.pendingShot ? 0xd18b43 : 0x365d59;
   graphics.lineStyle(2, color, 0.55).strokeCircle(origin.x, origin.y, 26);
   graphics.lineBetween(origin.x - 36, origin.y, origin.x - 29, origin.y);
   graphics.lineBetween(origin.x + 29, origin.y, origin.x + 36, origin.y);

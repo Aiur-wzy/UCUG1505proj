@@ -2,7 +2,7 @@ import type { ControlContext } from '../../src/shared/contract';
 import type { BlobCandidate, FrameToken } from '../../src/shared/vision-worker';
 import type { HandPair, Observation } from '../../src/motion/types';
 export const context = (overrides: Partial<ControlContext> = {}): ControlContext => ({
-  protocolVersion: '1.1', sessionId: 's', contextId: 1, turnId: 1, scene: 'play', phase: 'select', activePlayerId: 'A',
+  protocolVersion: '1.2', sessionId: 's', contextId: 1, turnId: 1, scene: 'play', phase: 'select', activePlayerId: 'A',
   previewSource: 'motion', inputEnabled: true, motionEnabled: true, allowedCommands: ['SELECT_BALL'], motionActionsEnabled: ['SELECT_BALL', 'PREVIEW_SHOT'],
   ballOptions: ['normal', 'repel', 'attract', 'sticky'].map(id => ({ id, label: id, remaining: 1 })), selectedBallId: null, previewShot: null, lockedShot: null,
   limits: { aimMinDeg: -90, aimMaxDeg: 90, powerMin01: 0, powerMax01: 1 }, ...overrides,

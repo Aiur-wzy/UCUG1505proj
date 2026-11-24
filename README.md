@@ -2,6 +2,18 @@
 
 A local bird-curling game for UCUG1505 Creative Coding and Interactive Art. Play five solo levels or take turns in a two-player duel using keyboard, mouse or calibrated colored gloves.
 
+## 中文 / English
+
+游戏支持简体中文和英文。在主窗口顶部或控制台标题旁选择 **中文 / English**，两处会同步切换。首次启动跟随浏览器语言，之后记住你的选择；切换不会重开游戏、重置投掷或清除设备连接与校准。源码更新后重新运行 `Start-Game.cmd` 并刷新页面即可。
+
+Use the language selector in the main header or control panel to switch between Simplified Chinese and English. The choice is saved locally and synchronized with detached controls, without resetting gameplay or devices. See [bilingual requirements and maintenance](docs/Bilingual-UI.md).
+
+## Copper contact input
+
+The game now supports an UNO R3 copper-pad contact through the existing local p5.serialserver, plus a fully virtual contact device. Choose Two-step lock/launch or Direct launch; continuous 3-second contact cancels or pauses. Keyboard controls remain available. Camera calibration persists across rounds and menus, with player-controlled navigation and guided calibration.
+
+Start with [Contact setup and play](docs/Contact-Input-User-Guide.md). Developers/agents should read [implementation and contract 1.2](docs/Contact-Input-Implementation.md) and [validation evidence](tasks/records/Contact-input-20261122.md). For real input run `Start-Contact-Bridge.cmd` as well as `Start-Game.cmd`; virtual input needs no board or bridge. The external bridge is not included in a clone of this repository.
+
 ## Play
 
 On Windows, double-click `Start-Game.cmd` at the repository root, then open http://127.0.0.1:4173/. The launcher builds the current source. This machine has a private Node 24 runtime in `.local/node24`; other machines need Node 24 installed.
@@ -61,6 +73,8 @@ Switch solo levels directly by clicking a name in the row above the score. On na
 ## Glove input
 
 Choose **Colored gloves + keyboard** on the menu. In the control window, start the camera or the synthetic simulation and record neutral, close and far poses. The simulation uses the same local OpenCV pipeline as camera input and requests no camera permission.
+
+The hand line in the mirrored preview now aligns directly with the shot: one hand above the other means straight ahead (0°), leaning right aims right, and leaning left aims left. The simulator's angle slider uses the same convention. Calibration sets comfortable distance/power limits, without rotating the hand line to a new zero. Leave **Invert aim direction** off for direct alignment. Separated vertical gloves work in both red/green and double-green modes. After this update, refresh and repeat calibration.
 
 Hold a close pose to rearm, then move the hand midpoint over the active bird column: right in solo; left for A and right for B in duel. Move vertically to preview abilities; keep the close pose over a bird for 600 ms to select it. Glove hit areas follow the visible cards after resizing or detaching controls. Leaving a card clears dwell progress. Rotate the hand pair for direction and spread the hands for power. Enter, Space and Esc remain available for confirmation. Two-player mode calibrates each player independently.
 

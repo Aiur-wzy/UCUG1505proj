@@ -1,4 +1,4 @@
-/** Internal vision messages v1.0. Separate from the public game contract v1.1. */
+/** Internal vision messages v1.0. Separate from the public game contract v1.2. */
 export type ColorId = 'anchor' | 'guide';
 export interface ColorSpec {
   id: ColorId;

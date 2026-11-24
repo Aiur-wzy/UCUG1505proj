@@ -45,7 +45,7 @@ export class MotionGestures {
       result.focusedBallId = ball.id;
       if (!ball.remaining || observation.r > defaults.gesture.rearmNeutralMaxR) { this.since = atMs; this.sent = false; return result; }
       result.holdProgress01 = clamp((atMs - this.since) / defaults.gesture.selectionHoldMs);
-      if (!this.sent && result.holdProgress01 === 1) { this.sent = true; result.intent = { type: 'SELECT_BALL', payload: { ballTypeId: ball.id } }; }
+      if (!context.contactEnabled && !this.sent && result.holdProgress01 === 1) { this.sent = true; result.intent = { type: 'SELECT_BALL', payload: { ballTypeId: ball.id } }; }
     } else this.reset();
     // Phase 1 intentionally emits no ARM_SHOT, FIRE or CANCEL_SHOT.
     return result;

@@ -18,7 +18,7 @@ import opencvUrl from '/vendor/opencv/opencv-4.13.0.js?url';
 
 const reasons: Partial<Record<FeedbackReason, string>> = {
   COLOR_MISSING: 'Both gloves must be visible in the frame', AMBIGUOUS_BLOBS: 'Separate your hands and remove similar background colors',
-  PAIR_TOO_CLOSE: 'Keep both gloves apart', POSITION_JUMP: 'Movement was too fast. Return to the close pose to rearm',
+  PAIR_TOO_CLOSE: 'Keep both gloves apart', POSITION_JUMP: 'Move slowly with both gloves visible.',
   CALIBRATION_REQUIRED: 'Calibrate the active player first', FRAME_TIMEOUT: 'Tracking expired; glove input is paused',
 };
 interface CalibrationSession {
@@ -47,6 +47,51 @@ export class GloveController implements MotionController {
   private clockTimer: ReturnType<typeof setInterval> | undefined;
   private abort: AbortController | null = null;
   private lastFrameAt = -Infinity;
+  private guidedTimer: ReturnType<typeof setTimeout> | undefined;
+  private counting = false;
+  private inputDevice: 'camera' | 'simulation' | null = null;
+  preparation(): import('../shared/contract').GlovePreparation {
+    const c = this.calibrationSession;
+    const step = c?.recording ?? (['neutral', 'close', 'far'] as const).find(key => !c?.values[key]) ?? 'save';
+    const context = this.host?.getContext();
+    const manualAvailable = !!context && context.inputEnabled && context.scene === 'play' &&
+      ['select', 'adjust'].includes(context.phase) && context.previewSource === 'motion' &&
+      !!context.activePlayerId && this.hasProfile(context.activePlayerId) && !c &&
+      !!this.diagnostics.observation && this.rearm.canConfirm(this.host!.now());
+    return { source: this.inputDevice, saved: [...this.profiles.keys()], manualAvailable,
+      calibration: c ? { player: c.player, step, stage: this.counting ? 'countdown' : c.recording
+        ? this.diagnostics.feedback?.validPair === false ? 'interrupted' : 'sampling' : 'record' } : null };
+  }
+  confirmReady(): boolean {
+    if (!this.preparation().manualAvailable || !this.rearm.confirm(this.host!.now())) return false;
+    this.gestures.reset();
+    return true;
+  }
+  hasProfile(player: PlayerId): boolean { return this.profiles.has(player); }
+  isRunning(): boolean { return !!this.vision?.running; }
+  activate(camera: boolean): void { void this.startSource(camera, this.generation); }
+  invert(): void { this.panel?.invert(); }
+  calibrationAction(): { id: string; label: string } {
+    const c = this.calibrationSession;
+    if (!c) return { id: 'source', label: 'Choose camera or simulation' };
+    if (this.counting || c.recording) return { id: 'sampling', label: 'Hold the requested pose' };
+    const step = (['neutral', 'close', 'far'] as const).find(s => !c.values[s]);
+    return step ? { id: step, label: `Record ${step} pose (1.5 s countdown)` } : { id: 'save', label: 'Direction and power correct: save calibration' };
+  }
+  guided(action: 'next' | 'back'): void {
+    const c = this.calibrationSession; if (!c) return;
+    if (action === 'back') {
+      clearTimeout(this.guidedTimer); this.counting = false;
+      if (c.recording) { c.recording = null; c.sampler.reset(); }
+      else { const step = (['far', 'close', 'neutral'] as const).find(s => c.values[s]); if (step) { delete c.values[step]; this.panel?.startStep(step); } }
+      this.panel?.progress(0, 'Tap to repeat the next missing pose.'); return;
+    }
+    if (this.counting || c.recording) return;
+    const step = (['neutral', 'close', 'far'] as const).find(s => !c.values[s]);
+    if (!step) { this.saveCalibration(this.panel!.sign); return; }
+    this.counting = true; this.panel?.progress(0, `Prepare ${step} pose. Sampling starts in 1.5 seconds.`);
+    this.guidedTimer = setTimeout(() => { this.counting = false; if (this.calibrationSession === c) this.capture(step); }, 1500);
+  }
   readonly diagnostics = {
     frame: null as VisionResult | null, observation: null as Observation | null,
     fault: null as string | null, feedback: null as InteractionFeedback | null,
@@ -69,6 +114,7 @@ export class GloveController implements MotionController {
     if (this.startPromise) return this.startPromise;
     if (this.vision?.running) return Promise.resolve();
     if (this.panel || this.vision) this.stop();
+    this.inputDevice = null;
     this.mode = 'red-green'; this.config = colorConfig(this.mode); this.profiles.clear();
     this.diagnostics.profileVersions = {};
     this.host = host; this.setContext(host.getContext());
@@ -99,6 +145,7 @@ export class GloveController implements MotionController {
   private async startSource(camera: boolean, generation: number): Promise<void> {
     if (!this.panel || !this.vision || this.vision.running) return;
     const panel = this.panel;
+    this.inputDevice = camera ? 'camera' : 'simulation';
     panel.starting(); panel.source(camera);
     try {
       await this.vision.start(camera ? { element: panel.video } : { element: panel.canvas, draw: panel.synthetic.draw }, camera);
@@ -119,6 +166,7 @@ export class GloveController implements MotionController {
     return new Promise(resolve => { this.calibrationSession = { player: playerId, resolve, values: {}, recording: null, sampler: new CalibrationSampler() }; });
   }
   private recalibrateCurrent(): void {
+    if (this.host?.requestCalibration && !this.calibrationSession) { this.host.requestCalibration(); return; }
     const player = this.context?.activePlayerId;
     if (player && this.vision?.running && !this.calibrationSession) {
       void this.calibrate(player).then(result => { if (!result.ok) this.panel?.status(result.reason ?? 'Calibration cancelled'); });
@@ -136,6 +184,7 @@ export class GloveController implements MotionController {
     this.panel?.status('Colors updated. Repeat the three calibration poses');
   }
   private capture(step: CalibrationStep): void {
+    clearTimeout(this.guidedTimer); this.counting = false;
     const c = this.calibrationSession; if (!c) return;
     c.recording = step; c.sampler.reset(); delete c.values[step];
     this.panel?.startStep(step);
@@ -158,6 +207,7 @@ export class GloveController implements MotionController {
     } catch (error) { this.panel?.progress(0, error instanceof Error ? error.message : String(error)); }
   }
   private cancelCalibration(reason: string): void {
+    clearTimeout(this.guidedTimer); this.counting = false;
     const c = this.calibrationSession; if (!c) return;
     this.calibrationSession = null; this.panel?.finishCalibration(); this.resetTracking();
     c.resolve({ playerId: c.player, ok: false, profileVersion: this.profiles.get(c.player)?.version ?? 0, reason });
@@ -179,8 +229,9 @@ export class GloveController implements MotionController {
       this.report(atMs, false, !!(context.activePlayerId && this.profiles.has(context.activePlayerId)), false, tracked.reason, this.calibrationSession ? 'calibrating' : 'lost'); return;
     }
     const pair = this.smoother.update(tracked.pair, atMs);
+    host.point?.((pair.anchor.x + pair.guide.x) / 2, (pair.anchor.y + pair.guide.y) / 2 * this.config.width / this.config.height, atMs);
     this.collectCalibration(tracked.pair, atMs);
-    let profile = context.activePlayerId ? this.profiles.get(context.activePlayerId) : undefined;
+    let profile = this.profiles.get(context.activePlayerId ?? 'A');
     if (this.calibrationSession) {
       try { profile = this.draft(panel.sign) ?? undefined; } catch { profile = undefined; }
     }
@@ -195,12 +246,12 @@ export class GloveController implements MotionController {
     if (!observation) { panel.status('The active player needs calibration. Choose Recalibrate'); this.report(atMs, true, false, false, 'CALIBRATION_REQUIRED', 'lost'); return; }
     const gesture = this.gestures.update(context, observation, host.getBirdSelectionTargets?.(), this.config.width / this.config.height);
     panel.slots(context.ballOptions, gesture.focusedBallId, gesture.holdProgress01);
-    panel.status(observation.rearmed ? context.previewSource === 'motion' ? 'Gloves ready · adjust aim and power · confirm with keyboard' : 'Keyboard is active; glove tracking continues' : 'Keep both gloves visible, then hold the close pose for about one second');
+    panel.status(observation.rearmed ? context.previewSource === 'motion' ? context.contactEnabled ? 'Gloves ready · adjust aim and power · tap to confirm; hold 3 seconds to go back' : 'Gloves ready · adjust aim and power · confirm with keyboard' : 'Keyboard is active; glove tracking continues' : 'Keep both gloves visible. Confirm readiness or hold the close pose.');
     this.report(atMs, true, true, observation.rearmed, 'NONE', 'ready', gesture.holdProgress01, gesture.focusedBallId);
     // report may open/close the motion gate synchronously. Do not relabel this old sample.
     const latest = host.getContext();
     if (latest.sessionId !== context.sessionId || latest.contextId !== context.contextId || !gesture.intent) return;
-    const command = { protocolVersion: '1.1' as const, sessionId: context.sessionId, contextId: context.contextId,
+    const command = { protocolVersion: '1.2' as const, sessionId: context.sessionId, contextId: context.contextId,
       commandId: `glove-${this.generation}-${++this.sequence}`, source: 'motion' as const, atMs, ...gesture.intent };
     try {
       const receipt = host.submit(command);
@@ -227,7 +278,7 @@ export class GloveController implements MotionController {
     tracking: InteractionFeedback['tracking'], holdProgress01 = 0, focusedBallId: string | null = null): void {
     if (!this.host || !this.context) return;
     const c = this.context;
-    const feedback: InteractionFeedback = { protocolVersion: '1.1', sessionId: c.sessionId, contextId: c.contextId,
+    const feedback: InteractionFeedback = { protocolVersion: '1.2', sessionId: c.sessionId, contextId: c.contextId,
       source: 'motion', atMs, playerId: c.activePlayerId, tracking, validPair, calibrated, rearmed, reason, holdProgress01, focusedBallId };
     this.diagnostics.feedback = feedback; this.host.report(feedback);
   }
@@ -235,6 +286,7 @@ export class GloveController implements MotionController {
     this.generation++; clearInterval(this.clockTimer); this.abort?.abort(); this.abort = null;
     if (this.host) this.report(this.host.now(), false, false, false, 'NONE', 'stopped');
     this.vision?.stop(); this.vision = null;
+    this.inputDevice = null; this.profiles.clear(); this.diagnostics.profileVersions = {};
     this.rejectStart?.(new DOMException('Input startup cancelled', 'AbortError'));
     this.rejectStart = null; this.resolveStart = null; this.startPromise = null;
     this.cancelCalibration('Vision input stopped'); this.resetTracking(); this.lastFrameAt = -Infinity;

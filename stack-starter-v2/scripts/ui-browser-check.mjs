@@ -9,7 +9,7 @@ const base = process.env.FLOCK_TEST_URL || 'http://127.0.0.1:5173';
 const output = path.resolve(process.env.FLOCK_TEST_OUTPUT || 'test-results/ui-browser');
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.FLOCK_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' });
-const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 1000 } });
 const checks = [], errors = [];
 context.on('page', surface => {
   surface.on('pageerror', error => errors.push(error.message));
@@ -27,8 +27,11 @@ const open = async () => {
 };
 const screenshot = async (surface, name) => surface.screenshot({ path: path.join(output, name), fullPage: true });
 const english = async surface => {
-  const content = await surface.evaluate(() => ({ lang: document.documentElement.lang, text: document.body.textContent,
-    labels: Array.from(document.querySelectorAll('[aria-label],[title],[placeholder]'), node => [node.getAttribute('aria-label'), node.getAttribute('title'), node.getAttribute('placeholder')].join(' ')).join(' ') }));
+  const content = await surface.evaluate(() => {
+    const copy = document.body.cloneNode(true); copy.querySelectorAll('[data-no-i18n]').forEach(el => el.remove());
+    return { lang: document.documentElement.lang, text: copy.textContent,
+      labels: Array.from(document.querySelectorAll('[aria-label],[title],[placeholder]'), node => [node.getAttribute('aria-label'), node.getAttribute('title'), node.getAttribute('placeholder')].join(' ')).join(' ') };
+  });
   assert.equal(content.lang, 'en'); assert.equal(/\p{Script=Han}/u.test(content.text + content.labels), false);
 };
 const geometry = async () => {
@@ -289,8 +292,10 @@ try {
   await panel.close(); await page.locator('.motion-panel').waitFor();
   assert.equal(await page.locator('.motion-view').evaluate(el => getComputedStyle(el).position), 'relative');
   await page.locator('#keyboard-source').click(); await page.locator('#inventory [data-ball="normal"]').click(); await phase('adjust');
-  assert.equal(await page.locator('.motion-panel').count(), 0);
-  record('existing popup is reused; real OpenCV synthetic calibration completes in the child window, survives docking and can return to keyboard');
+  assert.equal(await page.locator('.motion-panel').count(), 1);
+  await page.locator('#motion-source').click();
+  assert.equal(await page.evaluate(() => window.__flockDebug.host.getContext().scene), 'play');
+  record('existing popup is reused; OpenCV calibration survives docking and keyboard fallback, and gloves resume without recalibration');
 
   assert.deepEqual(errors, []);
   record('no browser runtime errors or missing resources in either window');

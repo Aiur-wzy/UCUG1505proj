@@ -21,8 +21,8 @@ describe('two glove tracking', () => {
     expect(result).toMatchObject({ valid: true, pair: { anchor: { x: .25 }, guide: { x: .75 } } });
     expect(tracker.update({ anchor: [blob(160)], guide: [blob(160)] }, 'green-green', 320, 50).valid).toBe(false);
   });
-  it('double-green refuses crossings, vertical overlap and ambiguous reacquisition', () => {
-    expect(new PairTracker().update({ anchor: [blob(160, 60), blob(160, 180)], guide: [] }, 'green-green', 320, 0)).toMatchObject({ valid: false, reason: 'AMBIGUOUS_BLOBS' });
+  it('double-green accepts vertically separated hands but refuses ambiguous reacquisition', () => {
+    expect(new PairTracker().update({ anchor: [blob(160, 60), blob(160, 180)], guide: [] }, 'green-green', 320, 0)).toMatchObject({ valid: true });
     expect(new PairTracker().update({ anchor: [blob(240), blob(80), blob(160)], guide: [] }, 'green-green', 320, 0).valid).toBe(false);
   });
   it('history can exclude a far distractor but refuses near-equivalent associations', () => {

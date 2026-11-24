@@ -13,7 +13,7 @@ export function installDebug(host: InputHost, scene: PlayScene, input: KeyboardI
   const report = () => {
     if (feedbackMode === 'silent') return;
     const c = host.getContext();
-    const feedback: InteractionFeedback = { protocolVersion: '1.1', sessionId: c.sessionId, contextId: c.contextId, source: 'motion', atMs: host.now(), playerId: c.activePlayerId,
+    const feedback: InteractionFeedback = { protocolVersion: '1.2', sessionId: c.sessionId, contextId: c.contextId, source: 'motion', atMs: host.now(), playerId: c.activePlayerId,
       tracking: feedbackMode, validPair: feedbackMode === 'ready', calibrated: true, rearmed: feedbackMode === 'ready', reason: feedbackMode === 'ready' ? 'NONE' : 'COLOR_MISSING', holdProgress01: 0, focusedBallId: null };
     host.report(feedback); host.report({ ...feedback, contextId: host.getContext().contextId });
   };

@@ -9,7 +9,7 @@ const base = process.env.FLOCK_TEST_URL || 'http://127.0.0.1:4173';
 const output = path.resolve(process.env.FLOCK_TEST_OUTPUT || 'test-results/motion-browser');
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.FLOCK_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' });
-const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 1100 } });
 const checks = [], errors = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
@@ -47,6 +47,20 @@ async function calibrate(close = 50, far = 180) {
   await capture('neutral', 100); await capture('close', close); await capture('far', far);
   await page.locator('[data-role="confirm-direction"]').check(); await page.locator('[data-action="save"]').click();
 }
+async function checkDirectAxis(mode) {
+  for (const angle of [30, 60, 30, 0, -30, -60, -30, 0]) {
+    await tween({ angle, distance: 120, midpointX: 160 });
+    await page.waitForFunction(angle => {
+      const o = window.__motionLab.inspect().diagnostics.observation;
+      return o && Math.abs(o.aimDeg - angle) < 2;
+    }, angle, { timeout: 8000 });
+    const o = (await inspect()).diagnostics.observation;
+    const dx = o.pair.guide.x - o.pair.anchor.x, dy = o.pair.guide.y - o.pair.anchor.y;
+    const r = o.aimDeg * Math.PI / 180;
+    assert.ok(Math.abs(dx * -Math.cos(r) - dy * Math.sin(r)) / Math.hypot(dx, dy) < .001);
+  }
+  record(`${mode}: actual noisy pixels at 0/±30/±60 degrees keep the hand line and aiming parallel across vertical`);
+}
 try {
   await page.goto(`${base}/dev/motion.html`);
   await page.locator('#calibrate-b').check();
@@ -54,7 +68,8 @@ try {
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.frame !== null, undefined, { timeout: 20000 });
   const first = await inspect();
   assert.equal(first.diagnostics.frame.candidates.anchor.length, 1); assert.equal(first.diagnostics.frame.candidates.guide.length, 1);
-  assert.ok(Math.abs(first.diagnostics.frame.candidates.anchor[0].cx - 209.5) < 1);
+  assert.ok(Math.abs(first.diagnostics.frame.candidates.anchor[0].cx - 159.5) < 1);
+  assert.ok(Math.abs(first.diagnostics.frame.candidates.anchor[0].cy - 174.5) < 1);
   assert.equal(await page.evaluate(() => window.__cameraRequests), 0);
   record('red/green noisy RGBA frame -> real local OpenCV Worker; known centroids; no camera request');
   await calibrate();
@@ -69,6 +84,7 @@ try {
   await page.waitForFunction(() => { const c = window.__motionLab.inspect().context; return c.previewShot?.aimDeg > 20 && c.previewShot?.power01 > .6; });
   assert.equal((await inspect()).context.phase, 'adjust');
   record('neutral reacquisition + dwell selection + simultaneous angle/power preview without holding still');
+  await checkDirectAxis('red-green');
   await page.screenshot({ path: path.join(output, '01-red-green-ready.png'), fullPage: true });
   await page.locator('[data-command="ARM_SHOT"]').click(); const locked = (await inspect()).context.lockedShot;
   await tween({ angle: -20, distance: 90 });
@@ -98,6 +114,8 @@ try {
   assert.notDeepEqual(green.diagnostics.observation.pair.anchor, green.diagnostics.observation.pair.guide);
   await page.screenshot({ path: path.join(output, '02-double-green.png'), fullPage: true });
   record('two green components form two distinct hands, with one shared colour mask');
+  await checkDirectAxis('double-green');
+  await tween({ distance: 50 });
   await page.locator('[data-action="recalibrate"]').click();
   assert.equal(await page.locator('[data-role="mode"]').inputValue(), 'green-green');
   await page.locator('[data-action="cancel"]').click();
@@ -106,12 +124,16 @@ try {
   record('local recalibration preserves colour settings; cancel preserves the previous valid profile');
   await set({ distance: 10 });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.feedback?.validPair === false);
-  await set({ distance: 100, angle: 90 });
-  await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.feedback?.reason === 'AMBIGUOUS_BLOBS');
-  await set({ angle: 0, distractor: true });
+  await set({ distance: 100, angle: 0 });
+  await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.feedback?.validPair === true);
+  // Lose history before ambiguous reacquisition; otherwise history can correctly
+  // reject a distant third component while retaining the two known gloves.
+  await set({ hideGuide: true });
+  await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.feedback?.validPair === false);
+  await set({ angle: 0, hideGuide: false, distractor: true });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.frame?.candidates.anchor.length === 3);
   assert.equal((await inspect()).diagnostics.feedback.validPair, false);
-  record('merged green hands, vertical crossing and ambiguous third green component all disable input');
+  record('merged green hands and ambiguous third component disable input; separated vertical hands remain valid');
   await set({ distractor: false, noise: 1, brightness: .55, distance: 50 });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.observation?.rearmed === true, undefined, { timeout: 10000 });
   assert.equal((await inspect()).stats.maxInFlight, 1);
@@ -160,7 +182,7 @@ try {
   await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
   // Use real game-window card rectangles, even though calibration lives farther down the page.
   const overBird = async id => {
-    const center = await page.locator(`[data-ball="${id}"]`).evaluate(element => {
+    const center = await page.locator(`#inventory [data-ball="${id}"]`).evaluate(element => {
       const rect = element.getBoundingClientRect();
       return { midpointX: (rect.left + rect.width / 2) / innerWidth * 320, midpointY: (rect.top + rect.height / 2) / innerHeight * 240 };
     });
@@ -170,7 +192,7 @@ try {
   for (const id of ['normal', 'repel', 'attract', 'sticky']) {
     await overBird(id);
     await page.locator(`#bird-info-${id}`).waitFor({ state: 'visible' });
-    assert.equal(await page.locator(`[data-ball="${id}"]`).evaluate(element => element.classList.contains('glove-focused')), true);
+    assert.equal(await page.locator(`#inventory [data-ball="${id}"]`).evaluate(element => element.classList.contains('glove-focused')), true);
     assert.equal(await page.evaluate(() => window.__flockDebug.host.getContext().phase), 'select');
     assert.equal(await page.locator('.bird-tooltip:visible').count(), 1);
   }

@@ -20,8 +20,11 @@ export class PairTracker {
     if (mode === 'green-green') {
       // Both masks are identical. Use ONE candidate list, never pair a blob with its duplicate.
       for (let i = 0; i < anchor.length; i++) for (let j = i + 1; j < anchor.length; j++) {
-        const [a, b] = [anchor[i], anchor[j]].sort((a, b) => a.x - b.x);
+        // Initially order bottom to top; subsequent frames associate both permutations
+        // with history, so crossing the vertical axis does not swap smoothed endpoints.
+        const [a, b] = [anchor[i], anchor[j]].sort((a, b) => b.y - a.y || a.x - b.x);
         choices.push({ anchor: a, guide: b });
+        if (this.previous) choices.push({ anchor: b, guide: a });
       }
     } else for (const a of anchor) for (const b of guide) choices.push({ anchor: a, guide: b });
     let pair: HandPair;
@@ -38,8 +41,8 @@ export class PairTracker {
       pair = ranked[0].pair;
     }
     if (distance(pair.anchor, pair.guide) < 0.055) return fail('PAIR_TOO_CLOSE');
-    // Equal colours cannot establish anatomical identity at a crossing/vertical overlap.
-    if (mode === 'green-green' && pair.guide.x - pair.anchor.x < 0.035) return fail('AMBIGUOUS_BLOBS');
+    // Vertical separation is valid: anatomical identity is unnecessary for an axis.
+    // Merged hands are still rejected by component count/minimum Euclidean distance.
     this.previous = pair; this.atMs = atMs;
     return { valid: true, pair, reason: 'NONE' };
   }

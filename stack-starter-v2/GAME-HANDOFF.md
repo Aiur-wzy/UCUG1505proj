@@ -1,3 +1,7 @@
+> Current contact-input implementation (2026-11-22): see [Contact input handoff](../docs/Contact-Input-Implementation.md) and [setup/play guide](../docs/Contact-Input-User-Guide.md). The public contract is now 1.2; the text below records earlier milestones.
+
+> 2026-11-23 双语更新：玩家界面现需同时支持简体中文与英文，覆盖主窗口及控制台。新增文案必须补充 `src/i18n/zh-CN.json`；语言切换不得重置游戏或设备。旧的仅英文规则已废止，见 [双语要求](../docs/Bilingual-UI.md)。
+
 # 游戏侧 A1–A4 交接
 
 > 2026-11-21 界面更新：已基于 GitHub `6e71d5d` 完成双窗口和流程展示。`ui/controlWindow.ts` 将现有控制面板移动到同源子窗口；唯一 host、Matter 世界和手套控制器仍由主窗口持有，不通过消息复制游戏状态。`ui/flow.ts` 从只读游戏状态生成流程文案，`ui/presentation.css` 统一主屏和控制台显示。子窗口关闭、刷新或合并时，原有节点和监听恢复到主页面；主窗口退出时关闭子窗口。实际检查与限制见 [本轮验收](../tasks/records/UI-windows-20261121.md)。

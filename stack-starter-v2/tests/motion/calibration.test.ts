@@ -22,10 +22,11 @@ describe('calibration and vector mapping', () => {
     expect(() => makeProfile('A', 1, 'red-green', config, 0, .4, .4, 1)).toThrow('Distance span');
   });
   it('maps the same vector to independent angle and power, with the 0.30 dead zone', () => {
-    expect(mapPair(pair(.3, 30), profile, 50)).toMatchObject({ aimDeg: 30, power01: 0 });
+    expect(mapPair(pair(.3, 30), profile, 50).aimDeg).toBeCloseTo(60);
+    expect(mapPair(pair(.3, 30), profile, 50).power01).toBe(0);
     expect(mapPair(pair(.65, -35), profile, 100).power01).toBeCloseTo(1);
-    expect(mapPair(pair(.65, 120), profile, 150).aimDeg).toBe(90);
-    expect(mapPair(pair(.65, 30), { ...profile, sign: -1 }, 200).aimDeg).toBeCloseTo(-30);
+    expect(mapPair(pair(.65, 120), profile, 150).aimDeg).toBeCloseTo(-30);
+    expect(mapPair(pair(.65, 30), { ...profile, sign: -1 }, 200).aimDeg).toBeCloseTo(-60);
   });
   it('keeps per-player calibration distances independent', () => {
     const b = makeProfile('B', 1, 'red-green', config, 0, .25, .75, 1);

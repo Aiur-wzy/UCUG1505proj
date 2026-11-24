@@ -33,7 +33,7 @@ export class CalibrationPanel {
       <div class="motion-toolbar"><label>Glove colors <select data-role="mode"><option value="red-green">Green + red (recommended)</option><option value="green-green">Two green gloves</option></select></label>
       <button type="button" data-action="camera">Start camera</button><button type="button" data-action="synthetic">Start simulation</button><button type="button" data-action="stop">Stop input</button></div>
       <button type="button" data-action="recalibrate" disabled>Recalibrate active player</button>
-      <p class="motion-help">Face the camera with the green glove on the left of the preview. Keep matching gloves apart and do not cross hands. Turn to aim; spread your hands for power.</p>
+      <p class="motion-help">Face the camera and keep both gloves separately visible. The line between your hands points along the shot: vertical is straight ahead, leaning right aims right, leaning left aims left. Spread your hands for power.</p>
       <div class="motion-view"><canvas width="320" height="240" data-role="image"></canvas><canvas width="320" height="240" data-role="overlay" aria-label="Glove preview. Drag the gloves in simulation mode."></canvas></div>
       <p data-role="status" role="status">Choose an input source. Simulation needs no camera permission.</p>
       <div class="motion-metrics"><span>Aim <b data-role="angle">—</b></span><span>Power <b data-role="power">—</b></span><span>Ready <b data-role="ready">No</b></span></div>
@@ -58,13 +58,14 @@ export class CalibrationPanel {
       </details>
       <fieldset data-role="calibration" hidden><legend data-role="calibration-title">Player calibration</legend>
         <p class="motion-small">Stand in one place. Hold each pose for one second. Keep gloves distinct in the close pose; spread comfortably for the far pose.</p>
+        <p class="motion-small">Start with one hand above the other. Calibration sets the power range, not an angular offset. Leave aim inversion off to match the preview line.</p>
         <div class="motion-toolbar">${(Object.keys(steps) as CalibrationStep[]).map((step, i) => `<button type="button" data-capture="${step}">${i + 1}. ${steps[step]}</button>`).join('')}</div>
         <progress data-role="progress" max="1" value="0"></progress><p data-role="calibration-note">Record the three poses in order.</p>
         <label class="motion-inline"><input type="checkbox" data-role="invert">Invert aim direction</label>
         <label class="motion-inline"><input type="checkbox" data-role="confirm-direction">Confirmed: turning right increases aim; spreading hands increases power</label>
         <div class="motion-toolbar"><button type="button" data-action="save" disabled>Save calibration</button><button type="button" data-action="cancel">Cancel calibration</button></div>
       </fieldset>
-      <p class="motion-help">To rearm, hold your close pose for about one second. ${screenSelection ? 'Move your hand midpoint over a bird on the right of the game screen. Move up or down to read each ability; hold your close pose over a bird to select it.' : 'Move the midpoint left or right across the diagnostic slots to choose a bird.'} Enter locks, Space launches, Esc cancels.</p>`;
+      <p class="motion-help">${screenSelection ? 'Keep both gloves visible. Confirm readiness or hold the close pose.' : 'To rearm, hold your close pose for about one second.'} ${screenSelection ? 'Move your hand midpoint over an active bird beside the rink to read its ability. With contact enabled, tap to select; otherwise hold the close pose over the bird to select it.' : 'Move the midpoint left or right across the diagnostic slots to choose a bird.'} Enter locks, Space launches, Esc cancels.</p>`;
     mount.replaceChildren(this.root);
     this.canvas = this.get<HTMLCanvasElement>('[data-role="image"]');
     this.overlay = this.get<HTMLCanvasElement>('[data-role="overlay"]');
@@ -100,6 +101,7 @@ export class CalibrationPanel {
   finishCalibration(): void { this.get('[data-role="calibration"]').hidden = true; this.get<HTMLButtonElement>('[data-action="recalibrate"]').disabled = false; }
   progress(value: number, message: string): void { this.get<HTMLProgressElement>('[data-role="progress"]').value = value; this.get('[data-role="calibration-note"]').textContent = message; }
   get sign(): 1 | -1 { return this.get<HTMLInputElement>('[data-role="invert"]').checked ? -1 : 1; }
+  invert(): void { const input = this.get<HTMLInputElement>('[data-role="invert"]'); input.checked = !input.checked; this.progress(1, `Aim direction ${input.checked ? 'inverted' : 'normal'}. Check the live readings before saving.`); }
   slots(options: { id: string; label: string; remaining: number }[], focused: string | null, progress: number): void {
     this.get('[data-role="slots"]').replaceChildren(...options.map(option => {
       const el = document.createElement('span'); el.textContent = `${option.label} ×${option.remaining}`;

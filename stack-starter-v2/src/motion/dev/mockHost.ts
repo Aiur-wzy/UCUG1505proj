@@ -8,7 +8,7 @@ export class MockHost implements MotionHost {
   private sequence = 0;
   private armedAt = 0;
   private context: ControlContext = {
-    protocolVersion: '1.1', sessionId: crypto.randomUUID(), contextId: 1, turnId: 1,
+    protocolVersion: '1.2', sessionId: crypto.randomUUID(), contextId: 1, turnId: 1,
     scene: 'calibration', phase: 'inactive', activePlayerId: 'A', previewSource: 'motion',
     inputEnabled: false, motionEnabled: false, allowedCommands: [],
     motionActionsEnabled: ['SELECT_BALL', 'PREVIEW_SHOT'],
@@ -46,7 +46,7 @@ export class MockHost implements MotionHost {
   }
   keyboard(type: CommandType, ballTypeId = 'normal'): CommandResult {
     const c = this.context;
-    return this.submit({ protocolVersion: '1.1', sessionId: c.sessionId, contextId: c.contextId,
+    return this.submit({ protocolVersion: '1.2', sessionId: c.sessionId, contextId: c.contextId,
       commandId: `lab-keyboard-${++this.sequence}`, source: 'keyboard', atMs: this.now(), type,
       payload: type === 'SELECT_BALL' ? { ballTypeId } : {} } as ControlCommand);
   }

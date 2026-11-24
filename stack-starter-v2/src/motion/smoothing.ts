@@ -22,6 +22,16 @@ export class RearmGate {
   private lastAt = -Infinity;
   private ready = false;
   reset(): void { this.validSince = null; this.neutralSince = null; this.lastAt = -Infinity; this.ready = false; }
+  canConfirm(now: number): boolean {
+    return !this.ready && this.validSince !== null && now >= this.lastAt &&
+      now - this.lastAt <= defaults.transport.maxSampleAgeMs &&
+      this.lastAt - this.validSince >= defaults.vision.reacquireHoldMs;
+  }
+  confirm(now: number): boolean {
+    if (!this.canConfirm(now)) return false;
+    this.ready = true;
+    return true;
+  }
   update(atMs: number, r: number): boolean {
     if (atMs <= this.lastAt || atMs - this.lastAt > defaults.transport.maxSampleAgeMs) this.reset();
     this.lastAt = atMs;

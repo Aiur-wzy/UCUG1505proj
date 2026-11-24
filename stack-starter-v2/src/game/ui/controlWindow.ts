@@ -1,3 +1,4 @@
+import { language, translate } from '../../i18n';
 /** Move the live controls, preserving their listeners and camera, into a same-origin window.
  * The opener remains the only owner of the host, physics world and motion controller. */
 export class ControlWindow {
@@ -19,8 +20,8 @@ export class ControlWindow {
     if (!popup) return false;
     this.popup = popup;
     const doc = popup.document;
-    doc.documentElement.lang = 'en';
-    doc.title = 'Controls · Flock & Flick';
+    doc.documentElement.lang = language();
+    doc.title = translate('Controls · Flock & Flick');
     doc.head.innerHTML = '<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
     doc.body.className = 'controller-window';
     doc.body.tabIndex = -1;

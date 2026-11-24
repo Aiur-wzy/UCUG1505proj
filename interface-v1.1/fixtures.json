@@ -1,10 +1,10 @@
 {
-  "protocolVersion": "1.1",
+  "protocolVersion": "1.2",
   "notes": "Synthetic fixtures and expected outcomes. Not evidence that the game or recognition is implemented. Unless specified, motion feedback is current, calibrated, valid, rearmed and ready for player A. Flow contexts are supplied fixtures; an implementation must publish them itself. Independent cases start with an empty command cache.",
   "happyPath": [
     {
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 10,
         "turnId": 1,
@@ -58,7 +58,7 @@
       },
       "receiveAtMs": 1010,
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 10,
         "commandId": "motion-demo-001-1",
@@ -78,7 +78,7 @@
     },
     {
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "turnId": 1,
@@ -137,7 +137,7 @@
       },
       "receiveAtMs": 1110,
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "commandId": "motion-demo-001-2",
@@ -158,7 +158,7 @@
     },
     {
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "turnId": 1,
@@ -217,7 +217,7 @@
       },
       "receiveAtMs": 1805,
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "commandId": "motion-demo-001-3",
@@ -238,7 +238,7 @@
     },
     {
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "turnId": 1,
@@ -297,7 +297,7 @@
       },
       "receiveAtMs": 1810,
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "commandId": "motion-demo-001-4",
@@ -315,7 +315,7 @@
     },
     {
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "turnId": 1,
@@ -376,7 +376,7 @@
       },
       "receiveAtMs": 2110,
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "commandId": "motion-demo-001-5",
@@ -396,7 +396,7 @@
     {
       "receiveAtMs": 2120,
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "commandId": "motion-demo-001-5",
@@ -418,7 +418,7 @@
     {
       "id": "old-context",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "turnId": 1,
@@ -478,7 +478,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "commandId": "motion-demo-001-90",
@@ -495,7 +495,7 @@
     {
       "id": "fire-before-armed",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "turnId": 1,
@@ -553,7 +553,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "commandId": "motion-demo-001-91",
@@ -570,7 +570,7 @@
     {
       "id": "stale-sample",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "turnId": 1,
@@ -630,7 +630,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "commandId": "motion-demo-001-92",
@@ -647,7 +647,7 @@
     {
       "id": "out-of-range-power",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "turnId": 1,
@@ -705,7 +705,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "commandId": "motion-demo-001-93",
@@ -725,7 +725,7 @@
     {
       "id": "other-source",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "turnId": 1,
@@ -785,7 +785,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "commandId": "motion-demo-001-94",
@@ -802,7 +802,7 @@
     {
       "id": "disabled-gate",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "turnId": 1,
@@ -859,7 +859,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "commandId": "motion-demo-001-95",
@@ -876,7 +876,7 @@
     {
       "id": "empty-inventory",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 10,
         "turnId": 1,
@@ -929,7 +929,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 10,
         "commandId": "motion-demo-001-96",
@@ -948,7 +948,7 @@
     {
       "id": "motion-lock-disabled",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "turnId": 1,
@@ -1003,7 +1003,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "commandId": "motion-demo-001-97",
@@ -1264,7 +1264,7 @@
     {
       "id": "keyboard-locks-motion-preview",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "turnId": 1,
@@ -1319,7 +1319,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "commandId": "keyboard-demo-001-101",
@@ -1340,7 +1340,7 @@
     {
       "id": "keyboard-fires-motion-lock",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "turnId": 1,
@@ -1397,7 +1397,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "commandId": "keyboard-demo-001-102",
@@ -1416,7 +1416,7 @@
     {
       "id": "keyboard-cancels-motion-lock",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "turnId": 1,
@@ -1473,7 +1473,7 @@
         }
       },
       "command": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 12,
         "commandId": "keyboard-demo-001-103",
@@ -1492,7 +1492,7 @@
     {
       "id": "live-preview",
       "context": {
-        "protocolVersion": "1.1",
+        "protocolVersion": "1.2",
         "sessionId": "demo-001",
         "contextId": 11,
         "turnId": 1,
@@ -1551,7 +1551,7 @@
       },
       "commands": [
         {
-          "protocolVersion": "1.1",
+          "protocolVersion": "1.2",
           "sessionId": "demo-001",
           "contextId": 11,
           "commandId": "motion-demo-001-104",
@@ -1564,7 +1564,7 @@
           }
         },
         {
-          "protocolVersion": "1.1",
+          "protocolVersion": "1.2",
           "sessionId": "demo-001",
           "contextId": 11,
           "commandId": "motion-demo-001-105",

@@ -8,6 +8,7 @@ import { PhysicsWorld } from '../physics/physicsWorld';
 import { drawShotPreview } from '../ui/shotPreview';
 import type { GameAudio } from '../audio';
 import { totalShots } from '../core/modeRules';
+import { language, translate } from '../../i18n';
 
 export class PlayScene extends Phaser.Scene {
   world!: PhysicsWorld;
@@ -47,7 +48,7 @@ export class PlayScene extends Phaser.Scene {
   setPredictionVisible(visible: boolean): void { this.predictionVisible = visible; }
   private drawField(): void {
     if (!this.state) return;
-    const key = `${this.state.mode}-${this.state.levelIndex}`;
+    const key = `${this.state.mode}-${this.state.levelIndex}-${language()}`;
     if (key === this.fieldKey) return;
     this.fieldKey = key;
     for (const label of this.zoneLabels) label.setVisible(false);
@@ -66,7 +67,7 @@ export class PlayScene extends Phaser.Scene {
           const xs = zone.vertices.map(p => p.x), ys = zone.vertices.map(p => p.y);
           g.fillRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
         } else g.fillPoints(zone.vertices.map(p => new Phaser.Math.Vector2(p.x, p.y)), true);
-        this.zoneLabels[index].setVisible(true).setText(`${zone.points} PT`).setPosition(zone.label.x, zone.label.y).setColor('#355e50');
+        this.zoneLabels[index].setVisible(true).setText(translate(`${zone.points} PT`)).setPosition(zone.label.x, zone.label.y).setColor('#355e50');
       });
       for (const obstacle of level.obstacles) {
         const vertices = obstacle.vertices.map(p => new Phaser.Math.Vector2(p.x, p.y));
@@ -88,7 +89,7 @@ export class PlayScene extends Phaser.Scene {
     halfSizes.forEach((halfSize, index) => {
       g.fillStyle(colors[index], 1).fillRect(house.x - halfSize, house.y - halfSize, halfSize * 2, halfSize * 2);
       g.lineStyle(1.5, 0x688c78, 0.65).strokeRect(house.x - halfSize, house.y - halfSize, halfSize * 2, halfSize * 2);
-      this.zoneLabels[index].setVisible(true).setText(level ? `${level.zonePoints[index]} PT` : '').setPosition(house.x, house.y + halfSize - 17).setColor('#52746a');
+      this.zoneLabels[index].setVisible(true).setText(level ? translate(`${level.zonePoints[index]} PT`) : '').setPosition(house.x, house.y + halfSize - 17).setColor('#52746a');
     });
     // Painted rails sit inside the true physical boundaries; the lower edge is open.
     g.fillStyle(0x557b6a).fillRect(0, 0, width, 7).fillRect(0, 0, 7, height).fillRect(width - 7, 0, 7, height);

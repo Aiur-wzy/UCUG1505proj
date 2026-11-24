@@ -11,14 +11,16 @@ export class SyntheticScene {
   constructor(readonly canvas: HTMLCanvasElement) {}
   set(settings: Partial<SyntheticSettings>): void { Object.assign(this.settings, settings); this.draw(); }
   positions(): { anchor: Point; guide: Point } {
-    const s = this.settings, dx = Math.cos(s.angle * Math.PI / 180) * s.distance / 2, dy = -Math.sin(s.angle * Math.PI / 180) * s.distance / 2;
+    const s = this.settings, dx = Math.sin(s.angle * Math.PI / 180) * s.distance / 2, dy = -Math.cos(s.angle * Math.PI / 180) * s.distance / 2;
     return { anchor: { x: s.midpointX - dx, y: s.midpointY - dy }, guide: { x: s.midpointX + dx, y: s.midpointY + dy } };
   }
   move(hand: 'anchor' | 'guide', point: Point): void {
     const pair = this.positions(); pair[hand] = point;
     const dx = pair.guide.x - pair.anchor.x, dy = pair.guide.y - pair.anchor.y;
     this.set({ midpointX: (pair.anchor.x + pair.guide.x) / 2, midpointY: (pair.anchor.y + pair.guide.y) / 2,
-      distance: Math.hypot(dx, dy), angle: Math.atan2(-dy, dx) * 180 / Math.PI });
+      // Preserve the dragged color's identity even if it passes the other hand.
+      // The mapper, shared with camera input, chooses the upward end for aiming.
+      distance: Math.hypot(dx, dy), angle: Math.atan2(dx, -dy) * 180 / Math.PI });
   }
   draw = (): void => {
     const ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;

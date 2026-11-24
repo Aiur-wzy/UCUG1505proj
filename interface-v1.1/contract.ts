@@ -1,10 +1,11 @@
-/** Flock and Flick input contract 1.1. Definitions only; no game implementation. */
-export type ProtocolVersion = '1.1';
+/** Flock and Flick input contract 1.2. Definitions only; no game implementation. */
+export type ProtocolVersion = '1.2';
 export type PlayerId = 'A' | 'B';
 export type InputSource = 'keyboard' | 'motion';
+export type CommandSource = InputSource | 'contact';
 export type Scene = 'menu' | 'calibration' | 'play' | 'result';
 export type Phase = 'inactive' | 'select' | 'adjust' | 'armed' | 'resolving';
-export type CommandType = 'SELECT_BALL' | 'PREVIEW_SHOT' | 'ARM_SHOT' | 'FIRE' | 'CANCEL_SHOT';
+export type CommandType = 'SELECT_BALL' | 'PREVIEW_SHOT' | 'ARM_SHOT' | 'FIRE' | 'CANCEL_SHOT' | 'COMMIT_SHOT';
 
 export interface ShotValues {
   /** Degrees, 0 = up the field; positive = clockwise/right. Default range [-90, 90]. */
@@ -41,6 +42,8 @@ export interface ControlContext {
   previewShot: ShotValues | null;
   /** Non-null exactly while phase is armed; held authoritatively by the game. */
   lockedShot: ShotValues | null;
+  pendingShot?: ShotValues | null;
+  contactEnabled?: boolean;
   limits: { aimMinDeg: number; aimMaxDeg: number; powerMin01: 0; powerMax01: 1 };
 }
 interface CommandEnvelope {
@@ -48,14 +51,15 @@ interface CommandEnvelope {
   sessionId: string;
   contextId: number;
   commandId: string;
-  source: InputSource;
+  source: CommandSource;
   /** Monotonic milliseconds from host.now(), at the newest contributing sample. */
   atMs: number;
 }
 export type ControlCommand = CommandEnvelope & (
   | { type: 'SELECT_BALL'; payload: { ballTypeId: string } }
   | { type: 'PREVIEW_SHOT'; payload: ShotValues }
-  | { type: 'ARM_SHOT'; payload: Record<string, never> }
+  | { type: 'ARM_SHOT'; payload: { snapshotId?: string } }
+  | { type: 'COMMIT_SHOT'; payload: { snapshotId: string } }
   | { type: 'FIRE'; payload: Record<string, never> }
   | { type: 'CANCEL_SHOT'; payload: Record<string, never> }
 );
@@ -88,7 +92,7 @@ export interface InteractionFeedback {
   tracking: TrackingState;
   validPair: boolean;
   calibrated: boolean;
-  /** Neutral pose completed for this session, turn, player and source. Latched until invalidated. */
+  /** Automatic or manual readiness confirmed for this session, turn, player and source. Latched until invalidated. */
   rearmed: boolean;
   reason: FeedbackReason;
   /** [0,1], display only; never authorizes a shot. */
@@ -110,15 +114,32 @@ export interface MotionHost {
   report(feedback: InteractionFeedback): void;
   /** Read current layout from the game window, including after resize or control detachment. */
   getBirdSelectionTargets?(): BirdSelectionTarget[];
+  contactSelection?(): boolean;
+  point?(x: number, y: number, atMs: number): void;
+  requestCalibration?(): void;
   /** Owned by game; its calibration/diagnostic contents are owned by motion. */
   cameraMount: HTMLElement;
 }
+export interface GlovePreparation {
+  source: 'camera' | 'simulation' | null;
+  saved: PlayerId[];
+  calibration: { player: PlayerId; step: 'neutral' | 'close' | 'far' | 'save'; stage: 'record' | 'countdown' | 'sampling' | 'interrupted' } | null;
+  manualAvailable: boolean;
+}
 export interface MotionController {
+  preparation?(): GlovePreparation;
+  confirmReady?(): boolean;
   /** Called by a user click. Resolves after camera startup, before calibration. */
   start(host: MotionHost): Promise<void>;
   /** May arrive before start. Must reset gesture candidates on a new contextId. */
   setContext(context: ControlContext): void;
   calibrate(playerId: PlayerId): Promise<CalibrationResult>;
+  hasProfile?(playerId: PlayerId): boolean;
+  isRunning?(): boolean;
+  guided?(action: 'next' | 'back'): void;
+  activate?(camera: boolean): void;
+  calibrationAction?(): { id: string; label: string };
+  invert?(): void;
   /** Cancels pending calibration, clears timers, and stops all camera tracks. */
   stop(): void;
 }

@@ -24,7 +24,7 @@ export function harness(source: InputSource = 'keyboard') {
   host.start('solo', 0, source);
   const report = (patch: Partial<InteractionFeedback> = {}) => {
     const c = host.getContext();
-    host.report({ protocolVersion: '1.1', sessionId: c.sessionId, contextId: c.contextId, source: 'motion', atMs: time, playerId: c.activePlayerId,
+    host.report({ protocolVersion: '1.2', sessionId: c.sessionId, contextId: c.contextId, source: 'motion', atMs: time, playerId: c.activePlayerId,
       tracking: 'ready', validPair: true, calibrated: true, rearmed: true, reason: 'NONE', holdProgress01: 0, focusedBallId: null, ...patch });
   };
   const ready = () => { report(); report(); };
