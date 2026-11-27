@@ -112,16 +112,28 @@ describe('motion and keyboard sharing one host', () => {
     expect(h.send('CANCEL_SHOT', {}).accepted).toBe(true);
     h.send('ARM_SHOT', {}); expect(h.send('FIRE', {}).accepted).toBe(true);
   });
-  it('cancels on the loss edge only, allowing a keyboard lock during continuing loss', () => {
-    const h = harness('motion'); h.ready(); h.toPhase('armed');
-    h.report({ tracking: 'lost', validPair: false, rearmed: false });
-    expect(h.host.getContext()).toMatchObject({ phase: 'adjust', motionEnabled: false, inputEnabled: true, lockedShot: null });
-    h.send('ARM_SHOT', {}); h.report({ tracking: 'lost', validPair: false, rearmed: false });
-    expect(h.host.getContext().phase).toBe('armed'); expect(h.send('FIRE', {}).accepted).toBe(true);
+  it('fires the locked shot by copper contact after both hands leave the camera', () => {
+    const h = harness('motion'); h.host.setContactReady(true); h.toPhase('adjust');
+    expect(h.host.captureContact('tap')).toBe(true);
+    expect(h.host.submit(h.host.command('ARM_SHOT', { snapshotId: 'tap' }, 'contact')).accepted).toBe(true);
+    const locked = h.host.getContext().lockedShot!;
+    h.report({ tracking: 'lost', validPair: false, rearmed: false }); h.advance(1500);
+    expect(h.host.getContext()).toMatchObject({ phase: 'armed', motionEnabled: false, lockedShot: locked });
+    expect(h.host.submit(h.host.command('FIRE', {}, 'contact')).accepted).toBe(true);
+    expect(h.shots).toHaveLength(1); expect(h.shots[0]).toMatchObject(locked);
+  });
+  it('can lock the measured aim on the very first recovered frame', () => {
+    const h = harness('motion'); h.host.setContactReady(true); h.toPhase('adjust'); h.advance(300);
+    const shot = { aimDeg: -21, power01: 0.82 };
+    h.report({ recoveredPreview: shot });
+    expect(h.host.getContext()).toMatchObject({ motionEnabled: true, previewShot: shot });
+    expect(h.host.captureContact('return')).toBe(true);
+    expect(h.host.submit(h.host.command('ARM_SHOT', { snapshotId: 'return' }, 'contact')).accepted).toBe(true);
+    expect(h.host.getContext().lockedShot).toEqual(shot);
   });
   it('expires feedback, recovers with a new context and requires fresh context feedback', () => {
     const h = harness('motion'); h.host.setMotionActions(defaults.fullMotionActionsEnabled as ControlCommand['type'][]);
-    h.ready(); h.toPhase('armed'); h.advance(251);
+    h.ready(); h.toPhase('adjust'); h.advance(251);
     expect(h.host.getContext().phase).toBe('adjust'); const id = h.host.getContext().contextId;
     h.report(); expect(h.host.getContext().contextId).toBeGreaterThan(id);
     expect(h.host.submit(h.host.command('ARM_SHOT', {}, 'motion')).reason).toBe('TRACKING_UNREADY');
@@ -130,8 +142,9 @@ describe('motion and keyboard sharing one host', () => {
     expect(h.send('ARM_SHOT', {}, 'motion').accepted).toBe(true);
   });
   it('preserves fresh tracking across normal phases, clearing it on turn/source changes', () => {
-    const h = harness('motion'); h.ready(); h.toPhase('armed'); h.host.tick();
+    const h = harness('motion'); h.ready(); h.toPhase('adjust'); h.host.tick();
     expect(h.host.getContext().motionEnabled).toBe(true);
+    h.send('ARM_SHOT', {});
     h.send('FIRE', {}); h.report({ tracking: 'lost', validPair: false });
     expect(h.host.getContext().phase).toBe('resolving');
     h.finish(); expect(h.host.getSnapshot().feedback).toBeNull();
@@ -151,7 +164,9 @@ describe('motion and keyboard sharing one host', () => {
     const h = harness('motion'); const c = h.host.getContext();
     h.report({ playerId: 'B' }); h.report({ atMs: h.now() - 251 }); h.report({ contextId: c.contextId - 1 });
     expect(h.host.getContext().motionEnabled).toBe(false);
-    h.ready(); h.advance(251); h.report({ rearmed: false }); expect(h.host.getContext().motionEnabled).toBe(false);
+    h.ready(); h.advance(251); expect(h.host.getContext().motionEnabled).toBe(false);
+    h.report({ rearmed: false }); // A single valid calibrated vector is sufficient, including from older adapters.
+    expect(h.host.getContext().motionEnabled).toBe(true);
   });
 });
 

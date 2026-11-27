@@ -39,9 +39,8 @@ export function playerGuidance(state: GameState, gloves: GlovePreparation | unde
   if (contact.testing) return show(status + ' · Contact test only (no game actions)', 'Finish testing');
   if (motion && !c.motionEnabled && c.phase !== 'armed') {
     const why = state.feedback?.reason ?? '';
-    return show(status + ' · ' + (gloves?.manualAvailable ? 'Awaiting player confirmation' : 'Waiting for gloves'),
-      gloves?.manualAvailable ? 'Choose I’m ready in controls, or hold the close pose.' :
-        trackHints[why] ?? (saved ? 'Keep both gloves visible.' : 'Start / recalibrate gloves'));
+    return show(status + ' · Waiting for tracking', trackHints[why] ??
+      (saved ? 'Keep both gloves visible to resume aiming.' : 'Start / recalibrate gloves'));
   }
   if (contactBlocked) return show(readyStatus + ' · Waiting for contact', deviceHint);
   if (contact.pending && ['adjust', 'armed'].includes(c.phase)) {
@@ -49,7 +48,7 @@ export function playerGuidance(state: GameState, gloves: GlovePreparation | unde
     return show(owner + 'Touch / Hold', contact.long ? c.phase === 'armed' ? 'Hold 3 seconds to cancel.' : 'Hold 3 seconds to pause.' :
       launch ? 'Tap and release to launch.' : 'Release to lock.');
   }
-  if (c.phase === 'armed') return show(owner + '● Locked', contact.ready ? 'Tap to launch' : 'Space launches; Esc cancels.');
+  if (c.phase === 'armed') return show(owner + '● Locked', contact.ready ? motion ? 'Your hands can leave the camera view. Tap to launch.' : 'Tap to launch' : 'Space launches; Esc cancels.');
   if (c.phase === 'select') {
     const side = duel && player === 'A' ? 'Left bird column' : 'Right bird column';
     const how = motion && contact.ready ? 'Point at a bird and tap.' : motion ? 'Point and hold close, or press 1–4.' : 'Click a bird or press 1–4.';

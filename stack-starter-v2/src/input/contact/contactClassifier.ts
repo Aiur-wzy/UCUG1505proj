@@ -1,3 +1,4 @@
+import { contactTapMaxMs } from './timing';
 import type { Packet } from './protocol';
 export type ContactSignal = 'down' | 'tap' | 'hold' | 'clear';
 /** Device timestamps measure duration; host time handles liveness and progress. */
@@ -27,7 +28,7 @@ export class ContactClassifier {
         this.pressed = false;
         if (!this.suppressed && !this.held) {
           if (elapsed >= 3000) { this.held = true; this.emit('hold'); }
-          else if (elapsed >= 8 && elapsed <= 600) this.emit('tap');
+          else if (elapsed >= 8 && elapsed <= contactTapMaxMs) this.emit('tap');
         }
         this.clear(); this.openSince = now;
       }

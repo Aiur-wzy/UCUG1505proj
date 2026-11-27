@@ -91,8 +91,10 @@ export interface InteractionFeedback {
   playerId: PlayerId | null;
   tracking: TrackingState;
   validPair: boolean;
+  /** Measured aim on the frame that restores tracking during adjustment. */
+  recoveredPreview?: ShotValues;
   calibrated: boolean;
-  /** Automatic or manual readiness confirmed for this session, turn, player and source. Latched until invalidated. */
+  /** Compatibility field: true when the active player has a valid calibrated glove vector. */
   rearmed: boolean;
   reason: FeedbackReason;
   /** [0,1], display only; never authorizes a shot. */
@@ -124,11 +126,9 @@ export interface GlovePreparation {
   source: 'camera' | 'simulation' | null;
   saved: PlayerId[];
   calibration: { player: PlayerId; step: 'neutral' | 'close' | 'far' | 'save'; stage: 'record' | 'countdown' | 'sampling' | 'interrupted' } | null;
-  manualAvailable: boolean;
 }
 export interface MotionController {
   preparation?(): GlovePreparation;
-  confirmReady?(): boolean;
   /** Called by a user click. Resolves after camera startup, before calibration. */
   start(host: MotionHost): Promise<void>;
   /** May arrive before start. Must reset gesture candidates on a new contextId. */

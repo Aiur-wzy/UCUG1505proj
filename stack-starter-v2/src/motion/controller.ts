@@ -8,7 +8,7 @@ import { trackingIdentity } from './frameGate';
 import { MotionGestures } from './gestures';
 import { mapPair } from './mapping';
 import { PairTracker } from './tracking';
-import { PairSmoother, RearmGate } from './smoothing';
+import { PairSmoother } from './smoothing';
 import type { CalibrationProfile, GloveMode, HandPair, Observation } from './types';
 import { CalibrationPanel } from './ui/calibrationPanel';
 import { VisionClient } from './visionClient';
@@ -36,7 +36,6 @@ export class GloveController implements MotionController {
   private profiles = new Map<PlayerId, CalibrationProfile>();
   private tracker = new PairTracker();
   private smoother = new PairSmoother();
-  private rearm = new RearmGate();
   private gestures = new MotionGestures();
   private calibrationSession: CalibrationSession | null = null;
   private startPromise: Promise<void> | null = null;
@@ -47,25 +46,16 @@ export class GloveController implements MotionController {
   private clockTimer: ReturnType<typeof setInterval> | undefined;
   private abort: AbortController | null = null;
   private lastFrameAt = -Infinity;
+  private lastPairAt = -Infinity;
   private guidedTimer: ReturnType<typeof setTimeout> | undefined;
   private counting = false;
   private inputDevice: 'camera' | 'simulation' | null = null;
   preparation(): import('../shared/contract').GlovePreparation {
     const c = this.calibrationSession;
     const step = c?.recording ?? (['neutral', 'close', 'far'] as const).find(key => !c?.values[key]) ?? 'save';
-    const context = this.host?.getContext();
-    const manualAvailable = !!context && context.inputEnabled && context.scene === 'play' &&
-      ['select', 'adjust'].includes(context.phase) && context.previewSource === 'motion' &&
-      !!context.activePlayerId && this.hasProfile(context.activePlayerId) && !c &&
-      !!this.diagnostics.observation && this.rearm.canConfirm(this.host!.now());
-    return { source: this.inputDevice, saved: [...this.profiles.keys()], manualAvailable,
+    return { source: this.inputDevice, saved: [...this.profiles.keys()],
       calibration: c ? { player: c.player, step, stage: this.counting ? 'countdown' : c.recording
         ? this.diagnostics.feedback?.validPair === false ? 'interrupted' : 'sampling' : 'record' } : null };
-  }
-  confirmReady(): boolean {
-    if (!this.preparation().manualAvailable || !this.rearm.confirm(this.host!.now())) return false;
-    this.gestures.reset();
-    return true;
   }
   hasProfile(player: PlayerId): boolean { return this.profiles.has(player); }
   isRunning(): boolean { return !!this.vision?.running; }
@@ -106,6 +96,10 @@ export class GloveController implements MotionController {
     if (!previous || trackingIdentity(previous) !== trackingIdentity(context)) {
       if (previous && this.calibrationSession) this.cancelCalibration('The player, turn or input source changed. Please recalibrate');
       this.resetTracking();
+    }
+    if (context.phase === 'armed' && previous?.phase !== 'armed') {
+      this.resetTracking(); this.lastFrameAt = -Infinity;
+      this.panel?.status('Aim locked. Your hands can leave the camera view.');
     }
     if (!previous || previous.sessionId !== context.sessionId || previous.contextId !== context.contextId) this.gestures.reset();
     // No submit/report here: the host can be synchronously publishing this notification.
@@ -213,7 +207,7 @@ export class GloveController implements MotionController {
     c.resolve({ playerId: c.player, ok: false, profileVersion: this.profiles.get(c.player)?.version ?? 0, reason });
   }
   private resetTracking(): void {
-    this.tracker.reset(); this.smoother.reset(); this.rearm.reset(); this.gestures.reset();
+    this.lastPairAt = -Infinity; this.tracker.reset(); this.smoother.reset(); this.gestures.reset();
     this.calibrationSession?.sampler.reset(); this.diagnostics.observation = null;
   }
   private process(result: VisionResult): void {
@@ -223,11 +217,17 @@ export class GloveController implements MotionController {
     this.lastFrameAt = atMs; this.diagnostics.frame = result;
     const tracked = this.tracker.update(result.candidates, this.mode, this.config.width, atMs);
     if (!tracked.valid) {
-      this.smoother.reset(); this.rearm.reset(); this.gestures.reset(); this.calibrationSession?.sampler.reset();
+      // The matcher still runs every frame. Hold the last measured aim briefly
+      // without publishing synthetic observations or extending their lifetime.
+      if (this.diagnostics.observation?.rearmed &&
+          host.now() - this.lastPairAt <= defaults.vision.trackingGraceMs) return;
+      this.smoother.reset();
+      this.gestures.reset(); this.calibrationSession?.sampler.reset();
       if (this.calibrationSession?.recording) panel.progress(0, 'Gloves unavailable. Sampling restarts when both return');
       this.diagnostics.observation = null; panel.display(result, null, null); panel.status(reasons[tracked.reason] ?? tracked.reason);
       this.report(atMs, false, !!(context.activePlayerId && this.profiles.has(context.activePlayerId)), false, tracked.reason, this.calibrationSession ? 'calibrating' : 'lost'); return;
     }
+    this.lastPairAt = atMs;
     const pair = this.smoother.update(tracked.pair, atMs);
     host.point?.((pair.anchor.x + pair.guide.x) / 2, (pair.anchor.y + pair.guide.y) / 2 * this.config.width / this.config.height, atMs);
     this.collectCalibration(tracked.pair, atMs);
@@ -236,7 +236,7 @@ export class GloveController implements MotionController {
       try { profile = this.draft(panel.sign) ?? undefined; } catch { profile = undefined; }
     }
     const observation = profile ? mapPair(pair, profile, atMs, context.limits) : null;
-    if (observation && !this.calibrationSession) observation.rearmed = this.rearm.update(atMs, observation.r);
+    if (observation) observation.rearmed = !this.calibrationSession;
     this.diagnostics.observation = observation;
     panel.display(result, pair, observation);
     if (this.calibrationSession) {
@@ -246,8 +246,9 @@ export class GloveController implements MotionController {
     if (!observation) { panel.status('The active player needs calibration. Choose Recalibrate'); this.report(atMs, true, false, false, 'CALIBRATION_REQUIRED', 'lost'); return; }
     const gesture = this.gestures.update(context, observation, host.getBirdSelectionTargets?.(), this.config.width / this.config.height);
     panel.slots(context.ballOptions, gesture.focusedBallId, gesture.holdProgress01);
-    panel.status(observation.rearmed ? context.previewSource === 'motion' ? context.contactEnabled ? 'Gloves ready · adjust aim and power · tap to confirm; hold 3 seconds to go back' : 'Gloves ready · adjust aim and power · confirm with keyboard' : 'Keyboard is active; glove tracking continues' : 'Keep both gloves visible. Confirm readiness or hold the close pose.');
-    this.report(atMs, true, true, observation.rearmed, 'NONE', 'ready', gesture.holdProgress01, gesture.focusedBallId);
+    panel.status(context.previewSource === 'motion' ? context.contactEnabled ? 'Gloves ready · adjust aim and power · tap to confirm; hold 3 seconds to go back' : 'Gloves ready · adjust aim and power · confirm with keyboard' : 'Keyboard is active; glove tracking continues');
+    this.report(atMs, true, true, observation.rearmed, 'NONE', 'ready', gesture.holdProgress01, gesture.focusedBallId,
+      context.phase === 'adjust' && !context.motionEnabled ? { aimDeg: observation.aimDeg, power01: observation.power01 } : undefined);
     // report may open/close the motion gate synchronously. Do not relabel this old sample.
     const latest = host.getContext();
     if (latest.sessionId !== context.sessionId || latest.contextId !== context.contextId || !gesture.intent) return;
@@ -275,11 +276,11 @@ export class GloveController implements MotionController {
     } catch (error) { c.recording = null; this.panel?.progress(0, String(error instanceof Error ? error.message : error)); }
   }
   private report(atMs: number, validPair: boolean, calibrated: boolean, rearmed: boolean, reason: FeedbackReason,
-    tracking: InteractionFeedback['tracking'], holdProgress01 = 0, focusedBallId: string | null = null): void {
+    tracking: InteractionFeedback['tracking'], holdProgress01 = 0, focusedBallId: string | null = null, recoveredPreview?: InteractionFeedback['recoveredPreview']): void {
     if (!this.host || !this.context) return;
     const c = this.context;
     const feedback: InteractionFeedback = { protocolVersion: '1.2', sessionId: c.sessionId, contextId: c.contextId,
-      source: 'motion', atMs, playerId: c.activePlayerId, tracking, validPair, calibrated, rearmed, reason, holdProgress01, focusedBallId };
+      source: 'motion', atMs, playerId: c.activePlayerId, tracking, validPair, calibrated, rearmed, reason, holdProgress01, focusedBallId, ...(recoveredPreview && { recoveredPreview }) };
     this.diagnostics.feedback = feedback; this.host.report(feedback);
   }
   stop(): void {

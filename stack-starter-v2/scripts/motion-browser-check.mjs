@@ -72,7 +72,13 @@ try {
   assert.ok(Math.abs(first.diagnostics.frame.candidates.anchor[0].cy - 174.5) < 1);
   assert.equal(await page.evaluate(() => window.__cameraRequests), 0);
   record('red/green noisy RGBA frame -> real local OpenCV Worker; known centroids; no camera request');
+  await set({ fragmented: true });
+  await page.waitForFunction(() => {
+    const f = window.__motionLab.inspect().diagnostics.frame;
+    return f?.candidates.anchor.length === 2 && f.candidates.guide.length === 2;
+  });
   await calibrate();
+  record('split glove masks and detached same-colour specks allow initial calibration');
   await page.waitForFunction(() => document.querySelector('[data-role="calibration-title"]').textContent.includes('B'));
   await calibrate(70, 210);
   assert.deepEqual((await inspect()).diagnostics.profileVersions, { A: 1, B: 1 });
@@ -84,6 +90,8 @@ try {
   await page.waitForFunction(() => { const c = window.__motionLab.inspect().context; return c.previewShot?.aimDeg > 20 && c.previewShot?.power01 > .6; });
   assert.equal((await inspect()).context.phase, 'adjust');
   record('neutral reacquisition + dwell selection + simultaneous angle/power preview without holding still');
+  assert.equal((await inspect()).diagnostics.observation.rearmed, true);
+  await set({ fragmented: false });
   await checkDirectAxis('red-green');
   await page.screenshot({ path: path.join(output, '01-red-green-ready.png'), fullPage: true });
   await page.locator('[data-command="ARM_SHOT"]').click(); const locked = (await inspect()).context.lockedShot;
@@ -94,17 +102,19 @@ try {
   record('keyboard locks frozen values and fires; body motion never confirms or fires in phase one');
   await page.locator('#switch-player').click();
   await tween({ distance: 140, angle: 0 }); await page.waitForTimeout(1100);
-  assert.equal((await inspect()).diagnostics.observation.rearmed, false);
+  assert.equal((await inspect()).diagnostics.observation.rearmed, true);
   await tween({ distance: 70 });
   await page.waitForFunction(() => window.__motionLab.inspect().context.motionEnabled, undefined, { timeout: 8000 });
-  record('player change clears readiness and requires the other player’s neutral pose');
+  record('the new player can aim immediately at a wide distance using their own calibration');
   await page.waitForFunction(() => window.__motionLab.inspect().context.phase === 'adjust');
-  await page.locator('[data-command="ARM_SHOT"]').click(); await set({ hideGuide: true });
-  await page.waitForFunction(() => !window.__motionLab.inspect().context.motionEnabled);
-  assert.equal((await inspect()).context.lockedShot, null); assert.equal((await inspect()).diagnostics.observation, null);
-  await page.locator('[data-command="ARM_SHOT"]').click(); await page.waitForTimeout(300);
-  assert.equal((await inspect()).context.phase, 'armed');
-  record('missing hand invalidates current motion lock once; keyboard remains usable while missing');
+  await page.locator('[data-command="ARM_SHOT"]').click();
+  const frozen = await inspect();
+  await set({ hideAnchor: true, hideGuide: true }); await page.waitForTimeout(600);
+  const withoutHands = await inspect();
+  assert.equal(withoutHands.stats.received, frozen.stats.received);
+  assert.equal(withoutHands.context.phase, 'armed'); assert.deepEqual(withoutHands.context.lockedShot, frozen.context.lockedShot);
+  await page.locator('[data-command="FIRE"]').click(); assert.equal((await inspect()).context.phase, 'resolving');
+  record('locked shot stops vision sampling, retains its aim and launches with both hands removed');
   await page.locator('#restart-lab').click(); await page.locator('#calibrate-b').uncheck();
   await page.locator('[data-role="mode"]').selectOption('green-green');
   await page.locator('[data-action="synthetic"]').click(); await calibrate();
@@ -114,6 +124,15 @@ try {
   assert.notDeepEqual(green.diagnostics.observation.pair.anchor, green.diagnostics.observation.pair.guide);
   await page.screenshot({ path: path.join(output, '02-double-green.png'), fullPage: true });
   record('two green components form two distinct hands, with one shared colour mask');
+  await set({ fragmented: true });
+  await page.waitForFunction(() => {
+    const d = window.__motionLab.inspect().diagnostics;
+    return d.frame?.candidates.anchor.length === 4 && d.observation?.rearmed;
+  });
+  await tween({ distance: 130, angle: 20 });
+  assert.ok(Math.abs((await inspect()).diagnostics.observation.aimDeg - 20) < 4);
+  record('two-green gloves stay ready and steer through seams and same-colour specks');
+  await set({ fragmented: false });
   await checkDirectAxis('double-green');
   await tween({ distance: 50 });
   await page.locator('[data-action="recalibrate"]').click();
@@ -130,6 +149,7 @@ try {
   // reject a distant third component while retaining the two known gloves.
   await set({ hideGuide: true });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.feedback?.validPair === false);
+  await page.waitForTimeout(350); // Let the last-known association expire before testing cold acquisition.
   await set({ angle: 0, hideGuide: false, distractor: true });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.frame?.candidates.anchor.length === 3);
   assert.equal((await inspect()).diagnostics.feedback.validPair, false);

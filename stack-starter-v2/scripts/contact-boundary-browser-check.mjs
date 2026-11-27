@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)(process.env.FLOCK_PLAYWRIGHT || 'playwright-core');
 const out = process.env.FLOCK_TEST_OUTPUT || 'test-results/contact-boundaries'; await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.FLOCK_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' });
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); let panel = page;
+const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 1000 } }); let panel = page;
 const errors = [], checks = []; page.on('pageerror', e => errors.push(e.message)); const record = s => { checks.push(s); console.log(`PASS ${s}`); };
 const state = () => page.evaluate(() => window.__flockDebug.host.getSnapshot());
 const phase = p => page.waitForFunction(p => window.__flockDebug.host.getContext().phase === p, p);
@@ -16,7 +16,7 @@ try {
   await page.goto(`${process.env.FLOCK_TEST_URL || 'http://127.0.0.1:4173'}/dev/game.html`);
   await page.locator('#start-game:not([disabled])').waitFor(); await page.locator('#separate-windows').uncheck(); await page.locator('#start-game').click();
   await panel.locator('#contact-connect').click(); await ready(); await page.locator('#inventory [data-ball="normal"]').click(); await phase('adjust');
-  const touch = panel.locator('#contact-touch'); await touch.focus(); await panel.keyboard.down('Space'); await page.waitForTimeout(100);
+  const touch = panel.locator('#contact-touch'); await touch.focus(); await panel.keyboard.down('Space'); await page.waitForTimeout(1300);
   assert.equal((await state()).context.phase, 'adjust'); assert.equal(await panel.locator('#landing-preview').isDisabled(), true);
   await panel.keyboard.up('Space'); await phase('armed'); assert.equal((await state()).shotsTaken, 0);
   record('focused Space drives contact only; DOWN never launches and pending guide toggle is disabled');
@@ -30,8 +30,8 @@ try {
     const before = await state(); if ((await panel.locator('#landing-preview').getAttribute('aria-pressed')) !== String(guide)) await panel.locator('#landing-preview').click();
     assert.deepEqual(await state(), before);
     if (i === 2) {
-      await panel.locator('#contact-touch').focus(); await panel.keyboard.down('Space'); await page.waitForTimeout(800); await panel.keyboard.up('Space'); await page.waitForTimeout(150); assert.equal((await state()).shotsTaken, 2);
-      await panel.locator('#contact-touch').focus(); await panel.keyboard.down('Space'); await page.waitForTimeout(100); await panel.locator('#contact-refresh').focus(); await panel.keyboard.up('Space'); await page.waitForTimeout(200); assert.equal((await state()).shotsTaken, 2);
+      await panel.locator('#contact-touch').focus(); await panel.keyboard.down('Space'); await page.waitForTimeout(1800); await panel.keyboard.up('Space'); await page.waitForTimeout(150); assert.equal((await state()).shotsTaken, 2);
+      await panel.locator('#contact-touch').focus(); await panel.keyboard.down('Space'); await page.waitForTimeout(100); await panel.locator('#contact-tap').focus(); await panel.keyboard.up('Space'); await page.waitForTimeout(200); assert.equal((await state()).shotsTaken, 2);
       record('partial hold and losing focus during a press abandon the gesture without firing');
     }
     await ready(); await tap();
@@ -41,7 +41,7 @@ try {
   assert.equal((await state()).context.scene, 'result'); record('both confirmation modes with guide on/off retain physics, score and exactly-once inventory');
   await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: `${out}/game.png`, fullPage: false });
   await panel.evaluate(() => scrollTo(0, 0)); await panel.screenshot({ path: `${out}/controls.png`, fullPage: false });
-  await panel.locator('summary').filter({ hasText: 'Virtual fault tests' }).click();
+  await panel.locator('#contact-panel details summary').click();
   for (const fault of ['heartbeat', 'reset', 'disconnect', 'stale', 'gap']) {
     await panel.locator(`[data-fault="${fault}"]`).click(); await page.waitForFunction(() => !window.__flockDebug.host.getContext().contactEnabled, undefined, { timeout: 4000 });
     await panel.locator('#contact-connect').click(); await ready();

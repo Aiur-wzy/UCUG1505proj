@@ -48,38 +48,59 @@ try {
   await capture('neutral', 100); await switchLanguage(panel, 'en'); await capture('close', 50); await switchLanguage(panel, 'zh-CN'); await capture('far', 180);
   await page.locator('#field-guide').filter({hasText: '待确认保存'}).waitFor();
   await panel.locator('[data-role="confirm-direction"]').check(); await panel.locator('[data-action="save"]').click();
-  const readyButton = panel.locator('#manual-ready:not([disabled]):visible');
   const enabled = () => page.waitForFunction(() => window.__flockDebug.host.getContext().motionEnabled);
-  const loseAndRecover = async () => {
-    await panel.locator('[data-sim="hideGuide"]').check();
-    await page.waitForFunction(() => !window.__flockDebug.host.getContext().motionEnabled);
-    assert.equal(await panel.locator('#manual-ready').isDisabled(), true);
-    await panel.locator('[data-sim="hideGuide"]').uncheck();
-    await readyButton.waitFor();
-  };
-  await readyButton.waitFor();
+  await enabled();
   assert.match(await page.locator('#field-guide').innerText(), /校准已保存/);
-  assert.match(await panel.locator('#deck-guide').innerText(), /等待玩家就绪/);
-  await readyButton.focus(); await panel.keyboard.press('Enter'); await enabled();
-  assert.equal((await state()).context.phase, 'select');
-  await loseAndRecover();
-  await panel.locator('#contact-tap').click(); await enabled();
-  assert.equal((await state()).context.selectedBallId, null);
+  assert.match(await panel.locator('#deck-guide').innerText(), /手套已就绪/);
   await page.locator('#inventory [data-ball="repel"]').click();
-  await loseAndRecover(); await panel.locator('#contact-tap').click(); await enabled();
-  assert.equal((await state()).context.phase, 'adjust');
-  assert.equal((await state()).shotsTaken, 1);
-  await loseAndRecover();
-  // The automatic close-pose path can win while a virtual contact is held.
-  // Its release must never become a direct-launch click.
+  await panel.locator('[data-sim="fragmented"]').check();
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().previewShot?.power01 > .5);
+  const awaitingShot = (await state()).shotsTaken;
+
+  // An isolated bad frame must not drop the aim or change the input context.
+  const beforeNoise = (await state()).context.contextId;
+  await panel.evaluate(async () => {
+    const box = document.querySelector('[data-sim="hideGuide"]');
+    box.click(); await new Promise(resolve => setTimeout(resolve, 110)); box.click();
+  });
+  await page.waitForTimeout(250);
+  assert.equal((await state()).context.contextId, beforeNoise);
+
+  // A sustained loss suspends aiming, but the player can recover at the far distance.
+  await panel.locator('[data-sim="hideGuide"]').check();
+  await page.waitForFunction(() => !window.__flockDebug.host.getContext().motionEnabled);
+  await page.locator('#field-guide').filter({ hasText: '等待恢复追踪' }).waitFor();
+  assert.equal(await panel.locator('#manual-ready').isVisible(), false);
+  await panel.locator('#contact-tap').click(); await page.waitForTimeout(240);
+  assert.equal((await state()).shotsTaken, awaitingShot);
+  await panel.locator('[data-sim="hideGuide"]').uncheck(); await enabled();
+  await panel.locator('[data-sim="angle"]').fill('12');
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().previewShot?.aimDeg > 8);
+  await panel.locator('#contact-mode').selectOption('two-step');
+  await panel.locator('#contact-tap').click();
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().phase === 'armed');
+  // Cancelling or letting a lock expire returns control to live glove tracking.
+  await panel.locator('#cancel-shot').click(); await enabled();
+  await panel.locator('[data-sim="angle"]').fill('22');
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().previewShot?.aimDeg > 18);
+  await panel.locator('#contact-tap').click();
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().phase === 'armed');
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().phase === 'adjust', undefined, { timeout: 8000 });
+  await enabled(); await panel.locator('[data-sim="angle"]').fill('8');
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().previewShot?.aimDeg < 12);
+  await panel.locator('#contact-tap').click();
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().phase === 'armed');
+  const lockedValues = (await state()).context.lockedShot;
+  await panel.locator('[data-sim="hideGuide"]').check(); await panel.locator('[data-sim="hideAnchor"]').check();
+  await page.waitForTimeout(550);
+  assert.deepEqual((await state()).context.lockedShot, lockedValues);
   const touch = panel.locator('#contact-touch');
-  await touch.focus(); await panel.keyboard.down('Space');
-  await panel.locator('[data-sim="distance"]').evaluate(e => { e.value = '50'; e.dispatchEvent(new Event('input', { bubbles: true })); });
-  await enabled(); await panel.keyboard.up('Space'); await page.waitForTimeout(250);
-  assert.equal((await state()).context.phase, 'adjust'); assert.equal((await state()).shotsTaken, 1);
-  await panel.locator('[data-sim="distance"]').fill('180');
-  await loseAndRecover(); await readyButton.click(); await enabled();
-  record('far-distance manual readiness via keyboard, tap and mouse in both windows; loss requires fresh readiness and direct mode never fires the readiness tap');
+  await touch.focus(); await panel.keyboard.down('Space'); await page.waitForTimeout(1300); await panel.keyboard.up('Space');
+  await page.waitForFunction(n => window.__flockDebug.host.getSnapshot().shotsTaken === n + 1, awaitingShot);
+  await page.evaluate(() => window.__flockDebug.stepFrames(3000));
+  await panel.locator('[data-sim="hideAnchor"]').uncheck(); await panel.locator('[data-sim="hideGuide"]').uncheck();
+  await enabled();
+  record('brief noise preserves aiming; extended loss resumes at far distance; copper fires once with both gloves hidden after lock');
   const version = (await state()).context.sessionId;
   await switchLanguage(panel, 'en'); await switchLanguage(panel, 'zh-CN'); assert.equal((await state()).context.sessionId, version);
   assert.equal(await panel.locator('[data-role="calibration"]').isVisible(), false);

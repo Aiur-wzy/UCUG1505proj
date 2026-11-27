@@ -8,7 +8,7 @@ let cv:CvApi, config:VisionConfig, generation=0, configVersion=0;
 let mats:CvApi[]=[];
 let canvas:OffscreenCanvas;
 let context:OffscreenCanvasRenderingContext2D;
-let rgba:CvApi,rgb:CvApi,hsv:CvApi,mask:CvApi,temp:CvApi,low:CvApi,high:CvApi,labels:CvApi,stats:CvApi,centroids:CvApi,kernel:CvApi;
+let rgba:CvApi,rgb:CvApi,hsv:CvApi,mask:CvApi,temp:CvApi,low:CvApi,high:CvApi,labels:CvApi,stats:CvApi,centroids:CvApi,kernel:CvApi,closeKernel:CvApi;
 const send=(message:VisionResponse)=>scope.postMessage(message);
 function dispose(){for(const mat of mats)mat.delete();mats=[];}
 function configure(next:VisionConfig){
@@ -25,7 +25,8 @@ function configure(next:VisionConfig){
   mask=new cv.Mat(h,w,cv.CV_8UC1);temp=new cv.Mat(h,w,cv.CV_8UC1);
   low=new cv.Mat(h,w,cv.CV_8UC3);high=new cv.Mat(h,w,cv.CV_8UC3);
   labels=new cv.Mat();stats=new cv.Mat();centroids=new cv.Mat();kernel=cv.Mat.ones(3,3,cv.CV_8U);
-  mats=[rgba,rgb,hsv,mask,temp,low,high,labels,stats,centroids,kernel];
+  closeKernel=cv.getStructuringElement(cv.MORPH_ELLIPSE,new cv.Size(7,7));
+  mats=[rgba,rgb,hsv,mask,temp,low,high,labels,stats,centroids,kernel,closeKernel];
 }
 function detect(spec:ColorSpec):BlobCandidate[]{
   const h=spec.hueDeg/2, span=spec.halfWidthDeg/2;
@@ -38,6 +39,8 @@ function detect(spec:ColorSpec):BlobCandidate[]{
   else if(h+span>179){threshold(h-span,179,mask);threshold(0,h+span-180,temp);cv.bitwise_or(mask,temp,mask);}
   else threshold(h-span,h+span,mask);
   cv.morphologyEx(mask,mask,cv.MORPH_OPEN,kernel);
+  // Reconnect thin seams and reflections within a glove after removing isolated specks.
+  cv.morphologyEx(mask,mask,cv.MORPH_CLOSE,closeKernel);
   const count=cv.connectedComponentsWithStats(mask,labels,stats,centroids,8,cv.CV_32S);
   const found:BlobCandidate[]=[];
   for(let i=1;i<count;i++){

@@ -12,7 +12,6 @@ export class MotionBridge {
   constructor(private host: InputHost, private notice: (message: string) => void) { host.requestCalibration = () => { void this.start(true); }; }
   get active(): boolean { return !!this.controller; }
   preparation() { return this.controller?.preparation?.(); }
-  confirmReady(): boolean { return this.controller?.confirmReady?.() ?? false; }
   action(): { id: string; label: string } { return this.controller?.calibrationAction?.() ?? { id: 'source', label: 'Choose camera or simulation' }; }
   guided(action: 'next' | 'back'): void { this.controller?.guided?.(action); }
   activate(camera: boolean): void { this.controller?.activate?.(camera); }

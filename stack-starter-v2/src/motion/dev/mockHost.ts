@@ -30,17 +30,18 @@ export class MockHost implements MotionHost {
   next(): void { this.player(this.context.activePlayerId ?? 'A'); }
   report(feedback: InteractionFeedback): void {
     const c = this.context;
+    if (c.phase === 'armed') return;
     if (feedback.contextId !== c.contextId || feedback.sessionId !== c.sessionId || feedback.playerId !== c.activePlayerId) return;
     this.feedback = feedback;
-    const ready = c.previewSource === 'motion' && feedback.tracking === 'ready' && feedback.validPair && feedback.calibrated && feedback.rearmed;
+    const ready = c.previewSource === 'motion' && feedback.tracking === 'ready' && feedback.validPair && feedback.calibrated;
     if (ready === c.motionEnabled) return;
-    if (!ready && c.phase === 'armed') { c.phase = 'adjust'; c.lockedShot = null; }
+    if (ready && c.phase === 'adjust' && c.inputEnabled && c.motionActionsEnabled.includes('PREVIEW_SHOT') && feedback.recoveredPreview) c.previewShot = { ...feedback.recoveredPreview };
     c.motionEnabled = ready; this.publish();
   }
   tick(): void {
     const c = this.context;
     if (c.motionEnabled && this.feedback && this.now() - this.feedback.atMs > defaults.transport.maxFeedbackAgeMs) {
-      c.motionEnabled = false; if (c.phase === 'armed') { c.phase = 'adjust'; c.lockedShot = null; } this.publish();
+      c.motionEnabled = false; this.publish();
     }
     if (c.phase === 'armed' && this.now() - this.armedAt >= defaults.gesture.armedTimeoutMs) { c.phase = 'adjust'; c.lockedShot = null; this.publish(); }
   }
@@ -63,7 +64,7 @@ export class MockHost implements MotionHost {
       switch (command.type) {
         case 'SELECT_BALL': c.selectedBallId = command.payload.ballTypeId; c.previewShot = { aimDeg: 0, power01: 0 }; c.phase = 'adjust'; this.publish(); break;
         case 'PREVIEW_SHOT': c.previewShot = { ...command.payload }; break;
-        case 'ARM_SHOT': c.lockedShot = c.previewShot ? { ...c.previewShot } : null; c.phase = 'armed'; this.armedAt = this.now(); this.publish(); break;
+        case 'ARM_SHOT': c.lockedShot = c.previewShot ? { ...c.previewShot } : null; c.phase = 'armed'; c.motionEnabled = false; this.feedback = null; this.armedAt = this.now(); this.publish(); break;
         case 'FIRE': c.phase = 'resolving'; c.ballOptions.find(b => b.id === c.selectedBallId)!.remaining--; c.lockedShot = null; this.publish(); break;
         case 'CANCEL_SHOT': if (c.phase === 'armed') c.phase = 'adjust'; else { c.phase = 'select'; c.selectedBallId = null; c.previewShot = null; } c.lockedShot = null; this.publish(); break;
       }

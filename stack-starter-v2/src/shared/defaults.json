@@ -1231,7 +1231,7 @@
     "minBlobPixels": 50,
     "maxBlobFrameRatio": 0.12,
     "maxCentroidJumpWidthRatio": 0.12,
-    "reacquireHoldMs": 500,
+    "trackingGraceMs": 200,
     "ewmaTauMs": 90,
     "backend": "opencv-wasm-worker",
     "opencvVersion": "4.13.0",
@@ -1249,6 +1249,7 @@
     "selectionXMax": 0.85
   },
   "gesture": {
+    "contactTapMaxMs": 1500,
     "selectionHoldMs": 600,
     "selectionHysteresis01": 0.04,
     "armHoldMs": 700,
@@ -1260,7 +1261,6 @@
     "releaseHoldMs": 100,
     "releaseTransitionMaxMs": 800,
     "rearmNeutralMaxR": 0.2,
-    "rearmHoldMs": 500,
     "armedTimeoutMs": 5000,
     "previewMaxHz": 20,
     "cancelSelectionHoldMs": 600

@@ -46,7 +46,7 @@ export class CalibrationPanel {
         <label>Hand midpoint Y <input data-sim="midpointY" type="range" min="24" max="216" step="1" value="125"></label>
         <label>Background noise <input data-sim="noise" type="range" min="0" max="1" step="0.05" value="0.35"></label>
         <label>Brightness <input data-sim="brightness" type="range" min="0.1" max="1" step="0.05" value="1"></label>
-        <div class="motion-checks"><label><input data-sim="hideAnchor" type="checkbox">Hide left glove</label><label><input data-sim="hideGuide" type="checkbox">Hide right glove</label><label><input data-sim="distractor" type="checkbox">Similar-color distractor</label></div>
+        <div class="motion-checks"><label><input data-sim="hideAnchor" type="checkbox">Hide left glove</label><label><input data-sim="hideGuide" type="checkbox">Hide right glove</label><label><input data-sim="distractor" type="checkbox">Similar-color distractor</label><label><input data-sim="fragmented" type="checkbox">Split gloves and color specks</label></div>
       </fieldset>
       <details><summary>Color settings & sampling</summary><p class="motion-small">Recalibrate after changing colors. Choose a sample button, then click the center of a glove.</p>
         <div class="motion-toolbar"><button type="button" data-pick="anchor">Sample left glove</button><button type="button" data-pick="guide">Sample right glove</button></div>
@@ -65,7 +65,7 @@ export class CalibrationPanel {
         <label class="motion-inline"><input type="checkbox" data-role="confirm-direction">Confirmed: turning right increases aim; spreading hands increases power</label>
         <div class="motion-toolbar"><button type="button" data-action="save" disabled>Save calibration</button><button type="button" data-action="cancel">Cancel calibration</button></div>
       </fieldset>
-      <p class="motion-help">${screenSelection ? 'Keep both gloves visible. Confirm readiness or hold the close pose.' : 'To rearm, hold your close pose for about one second.'} ${screenSelection ? 'Move your hand midpoint over an active bird beside the rink to read its ability. With contact enabled, tap to select; otherwise hold the close pose over the bird to select it.' : 'Move the midpoint left or right across the diagnostic slots to choose a bird.'} Enter locks, Space launches, Esc cancels.</p>`;
+      <p class="motion-help">After calibration, a visible hand vector enables aiming immediately. ${screenSelection ? 'Move your hand midpoint over an active bird beside the rink to read its ability. With contact enabled, tap to select; otherwise hold the close pose over the bird to select it.' : 'Move the midpoint left or right across the diagnostic slots to choose a bird.'} Enter locks, Space launches, Esc cancels.</p>`;
     mount.replaceChildren(this.root);
     this.canvas = this.get<HTMLCanvasElement>('[data-role="image"]');
     this.overlay = this.get<HTMLCanvasElement>('[data-role="overlay"]');

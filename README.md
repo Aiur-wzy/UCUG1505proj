@@ -2,6 +2,10 @@
 
 A local bird-curling game for UCUG1505 Creative Coding and Interactive Art. Play five solo levels or take turns in a two-player duel using keyboard, mouse or calibrated colored gloves.
 
+现场为单人体验。使用手套时，建议一位协助者操作键鼠，帮助玩家记录校准姿势。保存校准后，识别到双手连线即可瞄准。[中文 PDF](docs/Flock-and-Flick-单人游玩指南.pdf) · [中文 Word](docs/Flock-and-Flick-单人游玩指南.docx)
+
+The station is set up for one player. For glove play, ask a helper to use the keyboard and mouse, record the player’s calibration poses. Once calibrated, the first visible hand vector enables aiming. [English PDF](docs/Flock-and-Flick-Solo-Player-Guide-EN.pdf) · [English Word](docs/Flock-and-Flick-Solo-Player-Guide-EN.docx)
+
 ## 中文 / English
 
 游戏支持简体中文和英文。在主窗口顶部或控制台标题旁选择 **中文 / English**，两处会同步切换。首次启动跟随浏览器语言，之后记住你的选择；切换不会重开游戏、重置投掷或清除设备连接与校准。源码更新后重新运行 `Start-Game.cmd` 并刷新页面即可。
@@ -76,7 +80,7 @@ Choose **Colored gloves + keyboard** on the menu. In the control window, start t
 
 The hand line in the mirrored preview now aligns directly with the shot: one hand above the other means straight ahead (0°), leaning right aims right, and leaning left aims left. The simulator's angle slider uses the same convention. Calibration sets comfortable distance/power limits, without rotating the hand line to a new zero. Leave **Invert aim direction** off for direct alignment. Separated vertical gloves work in both red/green and double-green modes. After this update, refresh and repeat calibration.
 
-Hold a close pose to rearm, then move the hand midpoint over the active bird column: right in solo; left for A and right for B in duel. Move vertically to preview abilities; keep the close pose over a bird for 600 ms to select it. Glove hit areas follow the visible cards after resizing or detaching controls. Leaving a card clears dwell progress. Rotate the hand pair for direction and spread the hands for power. Enter, Space and Esc remain available for confirmation. Two-player mode calibrates each player independently.
+Once the calibrated hand vector is visible, move the hand midpoint over the active bird column: right in solo; left for A and right for B in duel. Move vertically to preview abilities; keep the close pose over a bird for 600 ms to select it. Glove hit areas follow the visible cards after resizing or detaching controls. Leaving a card clears dwell progress. Rotate the hand pair for direction and spread the hands for power. Enter, Space and Esc remain available for confirmation. Two-player mode calibrates each player independently.
 
 Real gloves, lighting, camera placement and latency still require hands-on testing. Images stay on the local device.
 

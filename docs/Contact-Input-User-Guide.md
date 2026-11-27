@@ -6,7 +6,7 @@ This guide covers the implemented CC1 contact input. The original game rules, fi
 
 从菜单选择瞄准方式后，主画面和控制台会同时显示瞄准来源、确认方式和下一步。选键鼠即可开始。选手套后启动摄像头或模拟色块，按中立、近距、远距的顺序校准。看到 3/3 后核对方向与力度，再保存校准。双人模式分别提示 A、B 的进度。
 
-两只手套连续可见约半秒后，可在任意有效间距点击控制台上方的「我已准备好」。按钮支持焦点上的 Enter 或空格；启用铜片或虚拟触碰时，也可轻触一次确认。保持近距仍可自动就绪。手套被遮挡或换人后，看主画面提示重新就绪，然后另做一次选鸟、锁定或发射动作。触碰测试结束后点击「结束触碰测试」。
+保存校准后，识别到双手连线即就绪，任意有效手距都可以选鸟和瞄准。短暂干扰时会持续匹配并将箭头保留最多约 0.2 秒；持续丢失时暂停瞄准，一旦重新识别就自动恢复。双步锁定后可将两手移出画面，在锁定后 5 秒内再次触碰并松开铜片发射。模拟输入可勾选「手套色块断裂与同色噪点」复测。铜片测试完毕后点击「结束触碰测试」。
 
 ## Quick start without hardware
 
@@ -16,7 +16,7 @@ This guide covers the implemented CC1 contact input. The original game rules, fi
 4. Enable **Contact test only**, press **Tap** three times and check the counter. Disable test mode afterwards; allow the contact to rearm.
 5. Choose **Set up / use gloves** in player options. Choose **Start simulated gloves**. The noisy colored image is processed by the real local OpenCV Worker.
 6. Calibrate the three poses. In the synthetic controls, use angle 0 (one glove above the other) and distances 100 for neutral, 50 for close, and 180 for far. Select the corresponding player **Record ... pose** option: a 1.5-second countdown lets you release the contact and adopt the pose; sampling then needs one stable second. Check the direction/power readings and select **Direction and power correct: save calibration**. Leave aim inversion off for direct alignment with the preview line.
-7. Start a solo game. Hold the close pose for about one second until glove readiness becomes Yes. Choose a bird, then vary **Aim angle** and **Hand distance** gradually. The rink arrow updates continuously.
+7. Start a solo game. After calibration, the first detected hand vector enables glove input at any distance. Choose a bird, then vary **Aim angle** and **Hand distance** gradually. The rink arrow updates continuously.
 8. Use **Tap** to lock, separate for at least 100 ms and wait for the 350 ms lock guard, then tap again to launch. The Tap convenience button is a real 100 ms simulated contact, not a direct FIRE call.
 9. **Hold 3 s** runs a continuous contact timer. From aiming it pauses; from a locked shot it cancels the lock. In pause, choose **Use Direct confirmation** to try one short tap that locks and launches atomically.
 
@@ -40,7 +40,7 @@ Direction now follows the actual line between the hands in the mirrored preview:
 | Aiming, Direct | Freeze and launch once | Pause without launching |
 | Flight | Discard | Discard |
 
-The short window is 8–600 ms after firmware filtering. Releasing after 600 ms but before 3000 ms does nothing. A long hold never also emits a click on release. Locks normally expire after 5 seconds. A cancellation hold begun before the deadline may finish, but never permits a launch after that original deadline. Separate fingers and start a new gesture after a phase/player change, fault or recovery.
+The short window is 8–1500 ms after firmware filtering. Releasing after 1500 ms but before 3000 ms does nothing. A long hold never also emits a click on release. Locks normally expire after 5 seconds. A cancellation hold begun before the deadline may finish, but never permits a launch after that original deadline. Separate fingers and start a new gesture after a phase/player change, fault or recovery.
 
 **Enter locks, Space launches, Esc cancels** in both confirmation modes. Arrow keys/mouse still control the keyboard preview. Numeric values remain in the control deck. Camera tracking continues when keyboard aiming is selected; **Stop input** explicitly stops it.
 
@@ -55,7 +55,7 @@ The landing estimate is initially off. Toggle **Show landing preview** in contro
 5. Wait for protocol readiness, then separate the copper pads for rearm. Perform three deliberate test taps before entering gameplay. Old Blink/sensor firmware is not CC1: a handshake timeout means you must check the sketch, port and exclusive serial access.
 6. Choose **Start camera**, permit camera access, and calibrate neutral/close/far using your actual comfortable hand positions. Record each pose with separated contacts. Copper contact and visible glove regions are separate sensors.
 
-For duel, share one instrumented glove set. Each player calibrates once in the current camera session. Hand over between turns, check the active A/B indicator, keep pads open and hold the close pose before selecting. Profiles survive retry, map changes and the lobby, but not page reload or an explicit stopped/restarted camera. Changing color settings requires calibration again.
+For duel, share one instrumented glove set. Each player calibrates once in the current camera session. Hand over between turns, check the active A/B indicator, separate the pads and bring both gloves into view before selecting. Profiles survive retry, map changes and the lobby, but not page reload or an explicit stopped/restarted camera. Changing color settings requires calibration again.
 
 ## Another developer's computer
 
@@ -81,7 +81,7 @@ Only one game owner should use the bridge. Close legacy p5 lab pages and Serial 
 - **No bridge**: start the configured server, then reconnect; or choose Virtual contact.
 - **No CC1 response**: check firmware, actual COM selection, 9600 baud, USB data cable, Serial Monitor and other clients. Retry is explicit; commands are not replayed.
 - **Heartbeat lost / reset / sequence gap**: pending touches and dependent locks are cleared. Reconnect, separate contacts and rearm; no automatic shot.
-- **Tracking lost**: contact shots are blocked. Restore both glove regions, hold the close pose and aim again. Long-hold back/pause and deliberate keyboard fallback remain available.
+- **Tracking lost while aiming**: brief interference holds the last aim for up to 0.2 seconds while tracking continues. After a longer loss, new locks and direct throws wait for the hands. The first valid hand vector restores aiming automatically, even with hands apart. Once locked in two-step mode, the shot uses its saved aim and power. The player can take both hands out of view and tap again within the five-second lock window. Long-hold back/pause and deliberate keyboard fallback remain available.
 - **Page hidden**: reconnect contact after returning, rather than replaying buffered events.
 - **Virtual fault tests**: sequence gap, duplicate, old timestamp, heartbeat stop, board reset, unplug, oversized line, and a firmware-debounce bounce model. The bounce model is not an electrical measurement. Use test-only mode before fault experiments.
 - A disconnected glove wire can look exactly like an open switch. Heartbeats prove board communication, not pad continuity. Check the contact-test counter every session.

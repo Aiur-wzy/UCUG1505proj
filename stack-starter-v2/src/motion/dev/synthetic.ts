@@ -1,12 +1,12 @@
 import type { GloveMode, Point } from '../types';
 export interface SyntheticSettings {
   angle: number; distance: number; midpointX: number; midpointY: number;
-  noise: number; brightness: number; hideAnchor: boolean; hideGuide: boolean; distractor: boolean;
+  noise: number; brightness: number; hideAnchor: boolean; hideGuide: boolean; distractor: boolean; fragmented: boolean;
 }
 /** Actual RGBA frames, not fabricated detections. Canvas is unmirrored like a camera. */
 export class SyntheticScene {
   readonly settings: SyntheticSettings = { angle: 0, distance: 100, midpointX: 160, midpointY: 125,
-    noise: 0.35, brightness: 1, hideAnchor: false, hideGuide: false, distractor: false };
+    noise: 0.35, brightness: 1, hideAnchor: false, hideGuide: false, distractor: false, fragmented: false };
   mode: GloveMode = 'red-green';
   constructor(readonly canvas: HTMLCanvasElement) {}
   set(settings: Partial<SyntheticSettings>): void { Object.assign(this.settings, settings); this.draw(); }
@@ -37,12 +37,17 @@ export class SyntheticScene {
       ctx.fillStyle = `hsl(${random() * 360} 85% ${35 + random() * 30}%)`;
       ctx.fillRect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 3);
     }
-    if (s.distractor) { ctx.fillStyle = '#00df40'; ctx.fillRect(w - 170, 25, 22, 28); }
+    if (s.distractor) { ctx.fillStyle = '#00df40'; ctx.fillRect(w - 90, 25, 22, 28); }
     const pair = this.positions();
     for (const hand of ['anchor', 'guide'] as const) {
       if (hand === 'anchor' ? s.hideAnchor : s.hideGuide) continue;
       const p = pair[hand]; ctx.fillStyle = hand === 'guide' && this.mode === 'red-green' ? '#f62535' : '#00df40';
       ctx.fillRect(w - p.x - 10, p.y - 14, 20, 28);
+      if (s.fragmented) {
+        // An off-colour seam across the glove and a detached patch of the same hue.
+        ctx.fillRect(w - p.x + 24, p.y - 4, 8, 9);
+        ctx.fillStyle = '#303036'; ctx.fillRect(w - p.x - 10, p.y - 2, 20, 4);
+      }
     }
     if (s.brightness < 1) { ctx.fillStyle = `rgba(0,0,0,${1 - s.brightness})`; ctx.fillRect(0, 0, w, h); }
   };

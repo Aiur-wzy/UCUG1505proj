@@ -1,5 +1,6 @@
+import { contactSnapshotMaxAgeMs } from './contact/timing';
 import defaults from '../shared/defaults.json';
-import type { CommandResult, CommandType, ControlCommand, ControlContext, InputSource, InteractionFeedback, MotionHost, Phase, PlayerId, ResultReason } from '../shared/contract';
+import type { CommandResult, CommandType, ControlCommand, ControlContext, InputSource, InteractionFeedback, MotionHost, Phase, PlayerId, ResultReason, ShotValues } from '../shared/contract';
 import { ballDefinitions, isBallType } from '../game/config/ballDefinitions';
 import { levelFor, rinkFor } from '../game/config/rink';
 import { levels } from '../game/config/levels';
@@ -16,6 +17,10 @@ const commandTypes = new Set(Object.values(allowed).flat());
 const clone = <T>(value: T): T => structuredClone(value);
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+function validPreview(shot: unknown, limits: ControlContext['limits']): shot is ShotValues {
+  return record(shot) && Object.keys(shot).length === 2 && finite(shot.aimDeg) && finite(shot.power01)
+    && shot.aimDeg >= limits.aimMinDeg && shot.aimDeg <= limits.aimMaxDeg && shot.power01 >= 0 && shot.power01 <= 1;
+}
 // Property order must not change the meaning of an otherwise identical retry.
 function fingerprint(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(fingerprint).join(',')}]`;
@@ -107,13 +112,14 @@ export class InputHost implements MotionHost {
     finally { this.publishing = false; }
     return () => this.contextListeners.delete(listener);
   }
-  private publish(changedContext = true): void {
+  private publish(changedContext = true, firstPreview?: { at: number; values: ShotValues }): void {
     const context = this.state.context;
     if (changedContext) {
       this.contactPending = null; context.pendingShot = null; this.previews = []; this.contactHoldUntil = 0;
       context.contextId++;
       this.lastPreviewAt = -Infinity; this.previewContext = -1;
     }
+    if (firstPreview) this.recordPreview(firstPreview.values, firstPreview.at);
     context.inputEnabled = !this.disposed && context.scene === 'play' && !this.state.paused && context.phase !== 'resolving' && this.state.origin !== null;
     context.allowedCommands = context.inputEnabled ? [...allowed[context.phase]] : [];
     context.ballOptions = context.activePlayerId ? ballDefinitions.map(ball => ({ id: ball.id, label: ball.label, remaining: this.state.inventories[context.activePlayerId!][ball.id] })) : [];
@@ -218,15 +224,12 @@ export class InputHost implements MotionHost {
     const feedback = this.state.feedback;
     return this.state.context.previewSource === 'motion' && !this.state.paused && !!feedback &&
       this.fresh(feedback.atMs, defaults.transport.maxFeedbackAgeMs) && feedback.tracking === 'ready' &&
-      feedback.validPair && feedback.calibrated && feedback.rearmed;
+      feedback.validPair && feedback.calibrated;
   }
   private updateMotionGate(): boolean {
     const enabled = this.trackingReady(), wasEnabled = this.state.context.motionEnabled;
     if (enabled === wasEnabled) return false;
     this.state.context.motionEnabled = enabled;
-    if (wasEnabled && !enabled && this.state.context.phase === 'armed') {
-      this.state.context.phase = 'adjust'; this.state.context.lockedShot = null;
-    }
     return true;
   }
   report(feedback: InteractionFeedback): void {
@@ -236,11 +239,22 @@ export class InputHost implements MotionHost {
     if (!finite(feedback.atMs) || !this.fresh(feedback.atMs, defaults.transport.maxFeedbackAgeMs) || (this.state.feedback && feedback.atMs < this.state.feedback.atMs)) return;
     if (![feedback.validPair, feedback.calibrated, feedback.rearmed].every(value => typeof value === 'boolean') || !finite(feedback.holdProgress01) || feedback.holdProgress01 < 0 || feedback.holdProgress01 > 1) return;
     this.state.feedback = clone(feedback);
-    this.publish(this.updateMotionGate());
+    // Tracking updates must not invalidate a contact already confirming a locked shot.
+    const gateChanged = this.updateMotionGate();
+    const shot = feedback.recoveredPreview;
+    const firstPreview = gateChanged && c.motionEnabled && c.inputEnabled && c.phase === 'adjust'
+      && c.motionActionsEnabled.includes('PREVIEW_SHOT') && this.fresh(feedback.atMs, defaults.transport.maxSampleAgeMs)
+      && validPreview(shot, c.limits) ? { at: feedback.atMs, values: shot } : undefined;
+    this.publish(gateChanged && c.phase !== 'armed', firstPreview);
+  }
+  private recordPreview(shot: ShotValues, at: number): void {
+    const c = this.state.context;
+    c.previewShot = { ...shot }; this.lastPreviewAt = at; this.previewContext = c.contextId;
+    this.previews = [...this.previews.filter(p => at - p.at <= 200), { at, values: { ...shot } }].slice(-32);
   }
   tick(): void {
     if (this.disposed) return;
-    let changed = this.updateMotionGate();
+    let changed = this.updateMotionGate() && this.state.context.phase !== 'armed';
     if (this.state.context.phase === 'armed' && this.now() - this.armedAt >= defaults.gesture.armedTimeoutMs && this.now() >= this.contactHoldUntil) {
       this.state.context.phase = 'adjust'; this.state.context.lockedShot = null; changed = true;
     }
@@ -276,7 +290,7 @@ export class InputHost implements MotionHost {
     if ((command.type === 'PREVIEW_SHOT' && command.source !== c.previewSource) || (command.source === 'motion' && c.previewSource !== 'motion')) return finish('INACTIVE_SOURCE');
     if (command.source === 'motion' && !c.motionActionsEnabled.includes(command.type)) return finish('ACTION_DISABLED');
     if (command.source === 'contact' && !c.contactEnabled) return finish('INPUT_DISABLED');
-    if (command.source === 'contact' && c.previewSource === 'motion' && command.type !== 'CANCEL_SHOT' && !this.trackingReady()) return finish('TRACKING_UNREADY');
+    if (command.source === 'contact' && c.previewSource === 'motion' && command.type !== 'CANCEL_SHOT' && !(command.type === 'FIRE' && c.phase === 'armed') && !this.trackingReady()) return finish('TRACKING_UNREADY');
     if (command.type === 'COMMIT_SHOT' && command.source !== 'contact') return finish('ACTION_DISABLED');
     if (!c.inputEnabled || this.disposed) return finish('INPUT_DISABLED');
     if (command.source === 'motion' && (!c.motionEnabled || this.state.feedback?.contextId !== c.contextId || !this.trackingReady())) return finish('TRACKING_UNREADY');
@@ -284,10 +298,9 @@ export class InputHost implements MotionHost {
     if (!this.fresh(command.atMs, defaults.transport.maxSampleAgeMs)) return finish('STALE_INPUT');
     const payload = command.payload;
     if (command.type === 'PREVIEW_SHOT') {
-      if (Object.keys(payload).length !== 2 || !finite(command.payload.aimDeg) || !finite(command.payload.power01) || command.payload.aimDeg < c.limits.aimMinDeg || command.payload.aimDeg > c.limits.aimMaxDeg || command.payload.power01 < 0 || command.payload.power01 > 1) return finish('INVALID_PAYLOAD');
+      if (!validPreview(command.payload, c.limits)) return finish('INVALID_PAYLOAD');
       if (command.atMs <= this.lastPreviewAt) return finish('STALE_INPUT');
-      c.previewShot = { ...command.payload }; this.lastPreviewAt = command.atMs; this.previewContext = c.contextId;
-      this.previews = [...this.previews.filter(p => command.atMs - p.at <= 200), { at: command.atMs, values: { ...command.payload } }].slice(-32);
+      this.recordPreview(command.payload, command.atMs);
       this.publish(false); return finish('OK');
     }
     if (command.type === 'SELECT_BALL') {
@@ -299,11 +312,12 @@ export class InputHost implements MotionHost {
       if (snapshotCommand) {
         if (Object.keys(payload).length !== 1 || !('snapshotId' in payload) || typeof payload.snapshotId !== 'string') return finish('INVALID_PAYLOAD');
         const pending = this.contactPending;
-        if (!pending || pending.id !== payload.snapshotId || pending.contextId !== c.contextId || this.now() - pending.at > 630) return finish('PREVIEW_UNREADY');
+        if (!pending || pending.id !== payload.snapshotId || pending.contextId !== c.contextId || this.now() - pending.at > contactSnapshotMaxAgeMs) return finish('PREVIEW_UNREADY');
       } else if (Object.keys(payload).length !== 0) return finish('INVALID_PAYLOAD');
       if (command.type === 'ARM_SHOT') {
         if (!c.previewShot || (command.source === 'motion' && (this.previewContext !== c.contextId || !this.fresh(this.lastPreviewAt, defaults.transport.maxSampleAgeMs)))) return finish('PREVIEW_UNREADY');
         c.lockedShot = { ...(snapshotCommand ? this.contactPending!.values : c.previewShot) }; c.phase = 'armed'; this.armedAt = this.now();
+        this.clearTracking();
       } else if (command.type === 'CANCEL_SHOT') {
         if (c.phase === 'armed') c.phase = 'adjust';
         else { c.phase = 'select'; c.selectedBallId = null; }

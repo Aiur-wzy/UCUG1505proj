@@ -1,3 +1,4 @@
+import { contactSnapshotMaxAgeMs, contactTapMaxMs } from './timing';
 import { ContactClassifier, type ContactSignal } from './contactClassifier';
 import { LineDecoder, parseLine } from './protocol';
 import { bridgeTransport, VirtualTransport, type Transport, type VirtualFault } from './transport';
@@ -30,7 +31,7 @@ export class ContactSession {
   }
   constructor(private host: InputHost, mount: HTMLElement, private options: () => PlayerAction[], private back: () => void) {
     this.root.className = 'contact-panel'; this.root.id = 'contact-panel';
-    this.root.innerHTML = `<h2>Player controls</h2><p class="small-note">Tap and release to confirm. Hold continuously for 3 seconds to go back. A released partial hold does nothing.</p>
+    this.root.innerHTML = `<h2>Player controls</h2><p class="small-note">Release within 1.5 seconds to confirm. Hold continuously for 3 seconds to go back. A released partial hold does nothing.</p>
       <div class="contact-row"><select id="contact-source" aria-label="Contact device"><option value="virtual">Virtual contact</option><option value="real">Real Arduino (local bridge)</option></select><button id="contact-connect">Connect virtual device</button><button id="contact-disconnect">Disconnect</button></div>
       <div class="contact-row"><select id="contact-port" aria-label="Serial port"><option value="">Choose a port</option></select><button id="contact-refresh">Refresh ports</button><button id="contact-open">Open selected port</button></div>
       <p id="contact-status" role="status"></p><label>Confirmation <select id="contact-mode"><option value="two-step">Two-step: lock, then launch</option><option value="direct">Direct: lock and launch</option></select></label>
@@ -79,7 +80,7 @@ export class ContactSession {
     return { active: this.active, requested: this.wantsContact, virtual: this.virtual, testing: this.el<HTMLInputElement>('#contact-test').checked,
       setupTarget: !this.transport ? '#contact-connect' : !this.virtual && !this.handshake && !this.awaitingOpen && !this.connectingAt && !this.helloAt ? this.el<HTMLSelectElement>('#contact-port').value ? '#contact-open' : '#contact-port' : '',
       ready: this.handshake && this.classifier.ready, mode: this.mode, pending: this.pending,
-      long: this.pending && performance.now() - this.pressAt > 600, status: this.status };
+      long: this.pending && performance.now() - this.pressAt > contactTapMaxMs, status: this.status };
   }
   useKeyboardConfirmation(): void { this.el<HTMLInputElement>('#contact-test').checked = false; this.disconnect(); this.wantsContact = false; }
   get virtual(): boolean { return this.el<HTMLSelectElement>('#contact-source').value === 'virtual'; }
@@ -98,18 +99,13 @@ export class ContactSession {
     if (signal === 'down') {
       const id = `contact-${this.generation}-${++this.sequence}`;
       this.pressAt = performance.now();
-      this.gesture = { id, identity: this.identity(), target: this.focused, captured: this.focused !== 'manual-ready' && (c.phase !== 'armed' || performance.now() - this.armedAt >= 350) && this.host.captureContact(id, this.classifier.downAt) }; return;
+      this.gesture = { id, identity: this.identity(), target: this.focused, captured: (c.phase !== 'armed' || performance.now() - this.armedAt >= 350) && this.host.captureContact(id, this.classifier.downAt) }; return;
     }
     const g = this.gesture;
     if (!g || g.identity !== this.identity()) return;
     if (this.el<HTMLInputElement>('#contact-test').checked) { if (signal === 'tap') this.tests++; this.invalidate(); return; }
     if (c.phase === 'resolving') { this.invalidate(); return; }
     if (signal === 'hold') { this.invalidate(); this.back(); return; }
-    if (g.target === 'manual-ready') {
-      this.invalidate();
-      if (g.target === this.focused) this.options().find(action => action.id === g.target)?.run();
-      return;
-    }
     if (c.scene === 'play' && !this.host.getSnapshot().paused && ['adjust', 'armed'].includes(c.phase)) {
       if (!g.captured || (c.phase === 'armed' && performance.now() - this.armedAt < 350)) return;
       const command = c.phase === 'armed' ? this.host.command('FIRE', {}, 'contact') : this.mode === 'direct' ? this.host.command('COMMIT_SHOT', { snapshotId: g.id }, 'contact') : this.host.command('ARM_SHOT', { snapshotId: g.id }, 'contact');
@@ -123,7 +119,6 @@ export class ContactSession {
     this.invalidate();
   }
   point(x: number, y: number, at: number): void {
-    if (this.actions.some(action => action.id === 'manual-ready')) return;
     if (performance.now() - at > 250 || this.classifier.pressed || this.el<HTMLInputElement>('#contact-scan').checked) return;
     if (this.host.getContext().phase === 'select' && !this.host.getSnapshot().paused) {
       const bird = this.host.getBirdSelectionTargets?.().find(b => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
@@ -176,7 +171,7 @@ export class ContactSession {
   private tick(): void {
     const now = performance.now(); this.classifier.tick(now);
     if (this.connectingAt && now - this.connectingAt > 5000) this.fail('Bridge or serial open timed out. Check the local server and selected port.');
-    if (this.gesture && now - this.pressAt > 630 && this.host.getContext().phase === 'adjust') this.host.clearContactCandidate();
+    if (this.gesture && now - this.pressAt > contactSnapshotMaxAgeMs && this.host.getContext().phase === 'adjust') this.host.clearContactCandidate();
     if (this.transport && this.helloAt && !this.handshake) { if (now - this.helloAt > 5000) this.fail('No CC1 firmware response. Upload the contact sketch and reconnect.'); else if (now - this.helloSent > 750) this.hello(); }
     this.host.setContactReady(this.handshake && this.classifier.ready);
     const c = this.host.getContext(); if (c.phase === 'armed' && this.lastPhase !== 'armed') this.armedAt = now; this.lastPhase = c.phase;
@@ -199,7 +194,9 @@ export class ContactSession {
     this.el<HTMLButtonElement>('#contact-open').disabled = !this.transport || !this.el<HTMLSelectElement>('#contact-port').value || this.awaitingOpen || this.handshake;
     const c = this.host.getContext(); this.el<HTMLSelectElement>('#contact-mode').disabled = this.pending || c.phase === 'armed' || c.phase === 'resolving' || c.scene === 'calibration';
     const guide = this.root.parentElement?.querySelector<HTMLButtonElement>('#landing-preview'); if (guide) guide.disabled = this.pending;
-    this.el('#contact-focus').textContent = this.pending ? `Hold ${Math.min(3, this.classifier.progress * 3).toFixed(1)} / 3 s · release quickly to confirm` : `Focus: ${this.actions.find(a => a.id === this.focused)?.label ?? (c.phase === 'adjust' ? this.mode === 'direct' ? 'Tap to launch' : 'Tap to lock' : c.phase === 'armed' ? 'Tap to launch' : 'Waiting')}`;
+    const releaseHint = performance.now() - this.pressAt > contactTapMaxMs
+      ? 'hold for 3 seconds for the long action' : 'release within 1.5 seconds to confirm';
+    this.el('#contact-focus').textContent = this.pending ? `Hold ${Math.min(3, this.classifier.progress * 3).toFixed(1)} / 3 s · ${releaseHint}` : `Focus: ${this.actions.find(a => a.id === this.focused)?.label ?? (c.phase === 'adjust' ? this.mode === 'direct' ? 'Tap to launch' : 'Tap to lock' : c.phase === 'armed' ? 'Tap to launch' : 'Waiting')}`;
     for (const b of this.el('#player-actions').querySelectorAll<HTMLElement>('button')) b.classList.toggle('contact-focused', b.dataset.playerAction === this.focused);
   }
   destroy(): void { this.disconnect(); this.surfaceAbort?.abort(); clearInterval(this.timer); this.signal.abort(); this.root.remove(); }

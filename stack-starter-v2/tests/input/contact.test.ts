@@ -29,8 +29,8 @@ describe('CC1 framing and validation', () => {
   it.each([-1, 256, 2.5, '67', null])('rejects non-byte %s', value => expect(() => new LineDecoder().byte(value)).toThrow());
 });
 describe('contact timing and recovery', () => {
-  it.each([8, 100, 600])('one tap at %i ms', duration => { const d = device(); d.cycle(duration); expect(d.signals.filter(s => s === 'tap')).toHaveLength(1); expect(d.signals).not.toContain('hold'); });
-  it.each([1, 7, 601, 1500, 2999])('no action at %i ms', duration => { const d = device(); d.cycle(duration); expect(d.signals.filter(s => s === 'tap' || s === 'hold')).toEqual([]); });
+  it.each([8, 100, 600, 1323, 1500])('one tap at %i ms', duration => { const d = device(); d.cycle(duration); expect(d.signals.filter(s => s === 'tap')).toHaveLength(1); expect(d.signals).not.toContain('hold'); });
+  it.each([1, 7, 1501, 1576, 2999])('no action at %i ms', duration => { const d = device(); d.cycle(duration); expect(d.signals.filter(s => s === 'tap' || s === 'hold')).toEqual([]); });
   it('exactly one hold at 3000, no click on release or repeat', () => {
     const d = device(); d.packet(200, true, true); for (let t = 500; t <= 3000; t += 500) d.packet(t, true);
     d.c.tick(13199); expect(d.signals).not.toContain('hold'); d.c.tick(13200); d.c.tick(13201); d.packet(3300, false, true);
@@ -68,6 +68,10 @@ describe('authoritative contact shot transaction', () => {
     const h = harness('motion'); h.host.setContactReady(true); h.toPhase('adjust');
     const before = h.now(); h.send('PREVIEW_SHOT', { aimDeg: 35, power01: 0.9 }, 'motion');
     expect(h.host.captureContact('g', before)).toBe(true);
+    // Keep tracking live while the pads stay together for the full short-touch window.
+    for (let elapsed = 0; elapsed < 1500; elapsed += 100) {
+      h.advance(100); h.report();
+    }
     const command = h.host.command(type, { snapshotId: 'g' }, 'contact'); expect(h.host.submit(command).accepted).toBe(true);
     const shot = type === 'ARM_SHOT' ? h.host.getContext().lockedShot : h.shots[0]; expect(shot).toMatchObject({ aimDeg: 12, power01: 0.6 });
     expect(h.host.submit(command).duplicate).toBe(true); expect(h.shots).toHaveLength(type === 'COMMIT_SHOT' ? 1 : 0);
@@ -79,7 +83,7 @@ describe('authoritative contact shot transaction', () => {
   });
   it.each(['expired', 'lost', 'pause', 'retry', 'source', 'disconnect'])('rejects %s candidate without using inventory', fault => {
     const h = harness('motion'); h.host.setContactReady(true); h.toPhase('adjust'); h.host.captureContact('g');
-    if (fault === 'expired') h.advance(631);
+    if (fault === 'expired') h.advance(1531);
     if (fault === 'lost') h.report({ validPair: false });
     if (fault === 'pause') h.host.setPaused(true);
     if (fault === 'retry') h.host.retry();

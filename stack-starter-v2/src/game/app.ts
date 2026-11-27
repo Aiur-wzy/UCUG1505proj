@@ -43,7 +43,7 @@ export function bootstrap(debug = false): () => void {
   root.querySelector('.arena-footer')!.replaceWith(fieldGuide);
   const fieldTimer = document.createElement('small');
   fieldTimer.setAttribute('aria-live', 'off'); fieldTimer.hidden = true; fieldGuide.append(fieldTimer);
-  deckGuide.insertAdjacentHTML('beforeend', '<div class="guide-actions"><button id="guide-step" class="primary compact" hidden></button><button id="manual-ready" class="primary compact" hidden>I’m ready</button><button id="keyboard-confirmation" class="secondary compact" hidden>Use keyboard confirmation</button></div>');
+  deckGuide.insertAdjacentHTML('beforeend', '<div class="guide-actions"><button id="guide-step" class="primary compact" hidden></button><button id="keyboard-confirmation" class="secondary compact" hidden>Use keyboard confirmation</button></div>');
   root.querySelector('.site-header')!.append(languageControl());
   deck.querySelector('.control-heading')!.append(languageControl());
   const disposeLocalization = mountLocalization([root, deck]);
@@ -155,9 +155,6 @@ export function bootstrap(debug = false): () => void {
     stepButton.dataset.target = target;
     if (target) writeGuide(stepButton, label);
     if (lobby) writeGuide($('#start-game'), usesGloves && !(preparation?.saved.includes('A') && (menuMode === 'solo' || preparation.saved.includes('B'))) ? 'Set up / use gloves' : 'Start a flight');
-    const manual = $<HTMLButtonElement>('#manual-ready');
-    manual.hidden = !usesGloves || !c.inputEnabled || !['select','adjust'].includes(c.phase) || c.motionEnabled;
-    manual.disabled = !preparation?.manualAvailable || device.pending || device.testing;
     $('#keyboard-confirmation').hidden = !device.requested;
     writeGuide($('#phase-description'), guidance.next);
     writeGuide($('#motion-status'), guidance.status);
@@ -282,7 +279,6 @@ export function bootstrap(debug = false): () => void {
       else target?.click();
       return;
     }
-    if (button.id === 'manual-ready') { if (!contact.pending && !contact.preparation.testing) motion.confirmReady(); return; }
     if (button.id === 'keyboard-confirmation') { contact.useKeyboardConfirmation(); updateGuide(host.getSnapshot()); return; }
     if (button.id === 'start-game') {
       dispatch({ type: 'START' });
@@ -361,9 +357,6 @@ export function bootstrap(debug = false): () => void {
     if (c.scene === 'result') return [...(s.result?.passed && s.mode === 'solo' && s.levelIndex < 4 ? [action('next', 'Next level', send({ type: 'NEXT' }))] : []), ...navigation()];
     if (c.phase === 'resolving') return [];
     if (s.paused) return [action('resume', 'Resume (aim unlocked)', send({ type: 'PAUSE' })), action(`guide-${showPrediction}`, `${showPrediction ? 'Hide' : 'Show'} aiming estimate`, send({ type: 'GUIDE' })), action(`confirmation-${contact.mode}`, `Use ${contact.mode === 'direct' ? 'Two-step' : 'Direct'} confirmation`, () => contact.setMode(contact.mode === 'direct' ? 'two-step' : 'direct')), ...navigation(), action('calibrate', 'Recalibrate gloves', () => { host.setPaused(false); dispatch({ type: 'CALIBRATE', force: true }); })];
-    if (motion.preparation()?.manualAvailable) return [action('manual-ready', 'I’m ready', () => {
-      if (!contact.preparation.testing) motion.confirmReady();
-    })];
     if (c.previewSource === 'motion' && !c.motionEnabled && c.phase === 'select') return [];
     if (c.phase === 'select') return c.ballOptions.filter(b => b.remaining > 0).map(b => action(`bird-${b.id}`, `${b.label} (${b.remaining})`, () => input.send('SELECT_BALL', { ballTypeId: b.id })));
     return [];

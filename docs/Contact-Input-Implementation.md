@@ -36,7 +36,7 @@ Public contract/defaults/fixtures are mirrored in the legacy folder `interface-v
 
 Continuous `InputSource` remains `keyboard | motion`. Discrete `CommandSource` adds `contact`. New host-owned fields are `contactEnabled` and `pendingShot`; optional declarations allow small standalone motion fixtures, while the real host initializes them explicitly. The new `COMMIT_SHOT { snapshotId }` is contact-only. Contact `ARM_SHOT` also requires a snapshot ID. Keyboard/motion ARM still use their existing empty payload.
 
-The host retains up to 200 ms / 32 valid previews. DOWN captures the newest sample no later than the mapped device DOWN time, bound to the current context. Motion capture requires fresh calibrated/rearmed tracking and a current-context preview. The snapshot is available for at most 630 ms. Moving fingers during release cannot change the captured shot. Tracking loss, input-source/turn/scene changes, cancellation and expiry invalidate it.
+The host retains up to 200 ms / 32 valid previews. DOWN captures the newest sample no later than the mapped device DOWN time, bound to the current context. Motion capture requires a fresh calibrated hand vector and a current-context preview. The snapshot is available for at most 1530 ms (the 1500 ms short-touch limit plus 30 ms for release delivery). Moving fingers during release cannot change the captured shot. Tracking loss, input-source/turn/scene changes, cancellation and expiry invalidate it. Once armed, vision sampling pauses. FIRE uses the locked snapshot and contact readiness independently of camera tracking.
 
 Two-step ARM publishes `armed` and never launches. FIRE needs a new gesture after at least 100 ms open and 350 ms since locking. Direct validates and consumes its snapshot, invokes the existing spawn path, consumes inventory and publishes `resolving` in one transaction; observers never see an intermediate armed phase. Command deduplication is retained; physical spawn exceptions roll back and do not consume inventory.
 
@@ -63,7 +63,7 @@ The bridge adapter uses `list`, explicit `openserial` at 9600, `write`, `data`, 
 
 ## Session lifecycle and calibration
 
-Camera/controller and contact are independent of round restarts. Profiles survive menu, results, retry and map changes. A new game/turn/source still requires the existing close-pose rearm. An explicitly stopped camera can be started again; it requires new calibration. Color changes invalidate all profiles and enter guided calibration. The standalone motion lab retains its own calibration controls.
+Camera/controller and contact are independent of round restarts. Profiles survive menu, results, retry and map changes. A valid hand vector immediately enables input for a player with saved calibration, including on the first frame after a tracking interruption. An explicitly stopped camera can be started again; it requires new calibration. Color changes invalidate all profiles and enter guided calibration. The standalone motion lab retains its own calibration controls.
 
 Guided calibration separates ACTIVATE from sampling: one short release starts a 1.5-second countdown; then the original sampler needs a stable one-second pose. Neutral, close and far progress independently. The final action confirms direction/power and saves. Hold goes back one step; missing tracking restarts sampling. A/B remain separate profiles; the MVP uses one shared wired glove set.
 

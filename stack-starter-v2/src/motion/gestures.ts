@@ -17,7 +17,7 @@ export class MotionGestures {
     const atMs = observation.atMs;
     if (atMs <= this.lastAt || atMs - this.lastAt > defaults.transport.maxSampleAgeMs) this.reset();
     this.lastAt = atMs;
-    if (!observation.rearmed || !context.inputEnabled || !context.motionEnabled || context.previewSource !== 'motion') { this.reset(); return result; }
+    if (!context.inputEnabled || !context.motionEnabled || context.previewSource !== 'motion') { this.reset(); return result; }
     if (context.phase === 'adjust' && context.allowedCommands.includes('PREVIEW_SHOT') && context.motionActionsEnabled.includes('PREVIEW_SHOT')) {
       if (atMs - this.lastPreview >= 1000 / defaults.gesture.previewMaxHz) {
         this.lastPreview = atMs;
