@@ -1,0 +1,35 @@
+/* One paper surface with a restrained sage accent, shared by both input modes. */
+.controller-window { background: #f0f3ed; }
+.control-deck { background: #fdfdf8; border-color: #d7e1d4; box-shadow: 0 12px 32px #254c4308; }
+.control-deck .control-heading { background: #eaf0e7; border-color: #d7e1d4; }
+.control-deck .control-toolbar { background: #fdfdf8; border-color: #d7e1d4; }
+.control-deck .control-input-mode { background: transparent; }
+.control-deck .shot-settings { border-top: 1px solid #d7e1d4; margin-top: 18px; padding-top: 18px; }
+.control-deck > .contact-panel { border-color: #d7e1d4; }
+.control-deck > .camera-panel { background: transparent; border-color: #d7e1d4; }
+.control-deck .camera-panel > div:first-child { padding-bottom: 0; }
+.control-deck .motion-panel { color: #254c43; }
+.control-deck .motion-panel .motion-heading { margin-bottom: 16px; }
+.control-deck .motion-panel .motion-heading strong { font-size: 17px; }
+.control-deck .motion-panel .motion-heading span { background: #eaf1e6; color: #4b6b57; }
+.control-deck .motion-panel :is(button, select), .control-deck .contact-panel button { background: #fdfdf8; border-color: #b6c9b7; border-radius: 8px; }
+.control-deck .motion-panel button:hover:not(:disabled), .control-deck .contact-panel button:hover:not(:disabled) { background: #edf3e9; }
+.control-deck .motion-panel :is(fieldset, details) { background: #f5f8f1; border-color: #d5e0d1; border-radius: 12px; padding: 16px; margin: 20px 0 0; }
+.control-deck .motion-panel legend { color: #31594b; padding-inline: 8px; font-size: 14px; }
+.control-deck .motion-panel [data-role=status] { background: #edf3e9; border: 1px solid #dce6d6; border-radius: 9px; }
+.control-deck .motion-panel .motion-metrics span { background: #f5f8f1; border-color: #d5e0d1; border-radius: 10px; }
+.control-deck .motion-panel .motion-small, .control-deck .motion-panel .motion-help { color: #63796a; }
+.control-deck .motion-panel .calibration-players { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; background: #e7eee2; padding: 5px; border-radius: 11px; margin: 2px 0 18px; }
+.control-deck .motion-panel .calibration-players button { border: 0; background: transparent; min-height: 40px; font-weight: 600; color: #607967; }
+.control-deck .motion-panel .calibration-players button[aria-pressed=true] { background: #31594b; color: #fffdf5; box-shadow: 0 2px 5px #244a4114; opacity: 1; }
+.control-deck .motion-panel .calibration-players button:disabled:not([aria-pressed=true]) { opacity: .42; }
+.control-deck .motion-panel button[data-done] { background: #e5efdf; border-color: #9db995; }
+.control-deck .motion-panel [data-action=save]:not(:disabled) { background: #31594b; border-color: #31594b; color: #fffdf5; }
+.control-deck .calibration-complete { display: grid; gap: 8px; margin-top: 14px; padding: 12px 14px; border: 1px solid #cdddca; background: #edf4e7; border-radius: 10px; }
+.control-deck .calibration-complete p { display: flex; align-items: center; gap: 9px; color: #31594b; font-size: 12px; line-height: 1.6; }
+.control-deck .calibration-complete p::before { content: '✓'; display: grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; color: #fffdf5; background: #638761; font-size: 11px; }
+.control-deck progress { display: block; width: 100%; height: 6px; appearance: none; overflow: hidden; border: 0; border-radius: 999px; background: #e3eadf; accent-color: #638761; margin-block: 16px; }
+.control-deck progress::-webkit-progress-bar { background: #e3eadf; border-radius: 999px; }
+.control-deck progress::-webkit-progress-value { background: #638761; border-radius: 999px; }
+.control-deck progress::-moz-progress-bar { background: #638761; border-radius: 999px; }
+@media (max-width: 420px) { .control-deck .motion-panel :is(fieldset, details) { padding: 12px; } }

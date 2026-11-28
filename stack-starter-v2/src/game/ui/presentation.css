@@ -2,11 +2,33 @@
 :root { --ink: #254c43; --muted: #65776c; --line: #d5dfd3; }
 body { background: radial-gradient(ellipse at 90% 0, #e4ecdf 0, transparent 45%), #f7f5ed; }
 .site-header { height: 84px; }
+.site-header .project-tag { font-family: Georgia, "Times New Roman", serif; font-size: clamp(13px, 1.2vw, 17px); font-style: italic; font-weight: 400; line-height: 1.6; letter-spacing: .04em; color: #668073; }
 .site-header, main, .site-footer { max-width: 1560px; padding-inline: clamp(20px, 3vw, 48px); }
 .site-footer { color: #65776c; }
 .hero-subtitle, .small-note, .how-to p, .phase-description, .bird-description { color: #65776c; }
 .menu-screen { padding-top: 40px; }
+.menu-screen .how-to { list-style: none; width: 100%; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin: 28px 0 0; padding: 0 0 24px; border: 0; }
+.how-to > li { display: grid; grid-template-columns: 38px minmax(0,1fr); align-content: start; align-items: center; gap: 4px 12px; padding: 18px 20px; border: 1px solid #d7e1d1; border-radius: 14px; background: #f0f4e9; }
+.how-to > li:nth-child(2) { background: #f6f1e5; border-color: #e2daca; }
+.how-to > li:nth-child(3) { background: #edf2ee; border-color: #d1ddd7; }
+.how-to > li > span { display: grid; place-items: center; width: 36px; height: 36px; grid-row: 1/3; border-radius: 50%; font: 500 17px/1 Georgia,serif; color: #6e866f; background: #fffdf5; border: 1px solid #d5dfcd; }
+.how-to > li > strong { font-size: 13px; line-height: 1.5; }
+.how-to > li > p { margin: 0; font-size: 11px; line-height: 1.65; }
+@media (max-width: 900px) { .how-to > li { padding: 14px 12px; grid-template-columns: 30px minmax(0,1fr); column-gap: 9px; } .how-to > li > span { width: 29px; height: 29px; font-size: 15px; } }
+@media (max-width: 650px) { .menu-screen .how-to { grid-template-columns: 1fr; gap: 10px; margin-top: 16px; } .how-to > li { padding: 14px 16px; grid-template-columns: 36px minmax(0,1fr); column-gap: 12px; } .how-to > li > span { width: 34px; height: 34px; } }
+@media (min-width: 901px) and (max-height: 820px) {
+  .menu-screen { padding-top: 24px; }
+  .menu-screen .hero-copy h1 { font-size: clamp(72px,6vw,86px); margin: 14px 0 20px; }
+  .menu-screen .hero-art { width: min(100%,calc((100dvh - 300px) * 560 / 510)); justify-self: center; }
+  .menu-screen .mode-picker { margin-top: 24px; }
+  .menu-screen .menu-options { margin-top: 18px; }
+  .menu-screen .how-to { margin-top: 20px; }
+}
 .hero-copy h1 { margin-top: 20px; }
+.mode-icon { position: relative; width: 44px; height: 44px; flex: 0 0 44px; }
+.mode-icon > .bird-icon { position: absolute; inset: 0; }
+.mode-icon-duel > .bird-icon { width: 32px; height: 32px; inset: 0 auto auto 0; }
+.mode-icon-duel > .bird-icon:last-child { inset: auto 0 0 auto; }
 .window-option { display: flex; gap: 12px; align-items: center; margin-top: 20px; padding: 13px 15px; border: 1px solid #cedcc9; background: #eef2e8; border-radius: 10px; cursor: pointer; }
 .window-option input { width: 17px; height: 17px; accent-color: var(--ink); flex-shrink: 0; }
 .window-option strong { font-size: 12px; font-weight: 600; }
@@ -32,7 +54,7 @@ body { background: radial-gradient(ellipse at 90% 0, #e4ecdf 0, transparent 45%)
 .arena-footer { color: #5a725d; font-size: 11px; padding: 13px 2px; }
 .keyboard-help { font-size: 10px; color: #617761; gap: 14px; padding: 12px 0; }
 kbd { color: #526a52; font-size: 10px; }
-#controls-home { min-width: 0; }
+#controls-home { display: none; }
 .control-deck { background: #fffdf7; border: 1px solid #d3dfcd; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 28px #254c4306; }
 .control-heading { padding: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #dce4d6; background: #edf2e6; }
 .control-heading h2 { font-size: 20px; margin-top: 5px; font-weight: 650; }
@@ -94,6 +116,20 @@ kbd { color: #526a52; font-size: 10px; }
 .controller-window .inventory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .controller-window .bird-card { min-height: 112px; }
 .controller-window .control-heading { position: sticky; top: 0; z-index: 2; }
+
+/* Shared controls first; glove connection and setup follow in document order. */
+.control-deck { display: flex; flex-direction: column; }
+.control-toolbar { order: -1; background: #f8faf1; border-bottom: 1px solid #dce4d6; }
+.control-input-mode { margin: 14px 20px; }
+.control-input-mode .input-mode-buttons { grid-template-columns: 1fr 1fr; }
+.control-input-mode .input-mode-buttons button { min-height: 38px; font-size: 13px; }
+.control-deck .control-heading h2 { margin-top: 0; }
+.control-deck[data-input=keyboard] :is(.contact-panel, #camera-panel) { display: none; }
+.control-deck .shot-settings { margin-bottom: 0; }
+.control-deck > .contact-panel { margin: 0 20px; padding: 18px 0; border: 0; border-top: 1px solid #d3dfcd; border-radius: 0; background: transparent; }
+.control-deck > .camera-panel { margin: 0 20px 20px; padding: 20px 0 0; border-top: 1px solid #d3dfcd; }
+.hero-copy > .eyebrow[lang=en] { letter-spacing: .2em; }
+.site-header .project-tag[lang=en] { letter-spacing: .04em; }
 .controls-detached .game-layout { grid-template-columns: minmax(0, 1fr); }
 .controls-detached #controls-home { display: none; }
 .controls-detached .arena-column { width: min(100%, 1060px); margin: auto; }
@@ -114,10 +150,10 @@ kbd { color: #526a52; font-size: 10px; }
 #play-screen:fullscreen .play-heading { padding-block: 12px; }
 #play-screen:fullscreen .play-heading h1 { font-size: 20px; }
 #play-screen:fullscreen .level-progress, #play-screen:fullscreen .keyboard-help { display: none; }
-.controls-detached #play-screen:fullscreen .arena-column { width: min(100%, max(500px, calc((100dvh - 340px) * 10 / 7))); }
 #play-screen:fullscreen .scoreboard { min-height: 54px; padding-block: 8px; }
 .arena-overlay { z-index: 4; background: #faf9f0ed; }
 .result-card h2 { color: #254c43; }
+.result-card[data-outcome=loss] h2 { color: #9b543d; }
 .result-card p:not(.eyebrow) { color: #61765b; }
 @keyframes announcement-in { from { opacity: 0; margin-top: 6px; } to { opacity: 1; margin-top: 0; } }
 @media (max-width: 1150px) {
@@ -156,6 +192,5 @@ kbd { color: #526a52; font-size: 10px; }
   .camera-panel { padding: 16px; }
   .bird-card .stock-count kbd { display: inline-flex; }
   #play-screen:fullscreen { padding-inline: 12px; }
-  .controls-detached #play-screen:fullscreen .arena-column { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .turn-announcement { animation: none; } }

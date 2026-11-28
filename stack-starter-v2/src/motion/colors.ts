@@ -1,6 +1,7 @@
 import defaults from '../shared/defaults.json';
 import type { ColorSpec, VisionConfig } from '../shared/vision-worker';
 import type { GloveMode } from './types';
+export const defaultGloveMode: GloveMode = 'green-green';
 export function colorConfig(mode: GloveMode): VisionConfig {
   const spec = (id: ColorSpec['id'], hueDeg: number): ColorSpec => ({ id, hueDeg,
     halfWidthDeg: defaults.vision.hueHalfWidthDeg, saturationMin: defaults.vision.saturationMin, valueMin: defaults.vision.valueMin });

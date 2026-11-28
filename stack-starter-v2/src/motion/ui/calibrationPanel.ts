@@ -2,7 +2,7 @@ import type { PlayerId } from '../../shared/contract';
 import type { ColorId, VisionConfig } from '../../shared/vision-worker';
 import type { CalibrationStep } from '../calibration';
 import type { GloveMode, HandPair, Observation } from '../types';
-import { colorConfig, sampleHue, validateColors } from '../colors';
+import { colorConfig, defaultGloveMode, sampleHue, validateColors } from '../colors';
 import { SyntheticScene } from '../dev/synthetic';
 import type { VisionResult } from '../visionClient';
 import './motion.css';
@@ -10,6 +10,7 @@ import './motion.css';
 interface Actions {
   start: (camera: boolean) => void; stop: () => void;
   recalibrate: () => void;
+  selectPlayer: (player: PlayerId) => void;
   configure: (mode: GloveMode, config: VisionConfig) => void;
   capture: (step: CalibrationStep) => void; save: (sign: 1 | -1) => void; cancel: () => void;
 }
@@ -21,24 +22,24 @@ export class CalibrationPanel {
   readonly synthetic: SyntheticScene;
   private overlay: HTMLCanvasElement;
   private abort = new AbortController();
-  private mode: GloveMode = 'red-green';
+  private mode: GloveMode = defaultGloveMode;
   private config = colorConfig(this.mode);
   private camera = false;
   private picking: ColorId | null = null;
   private dragging: ColorId | null = null;
-  constructor(mount: HTMLElement, private actions: Actions, screenSelection = false) {
+  constructor(mount: HTMLElement, private actions: Actions, private screenSelection = false) {
     this.root.className = 'motion-panel';
     this.root.innerHTML = `
       <div class="motion-heading"><strong>Glove tracking</strong><span data-role="source-label">Not started</span></div>
-      <div class="motion-toolbar"><label>Glove colors <select data-role="mode"><option value="red-green">Green + red (recommended)</option><option value="green-green">Two green gloves</option></select></label>
-      <button type="button" data-action="camera">Start camera</button><button type="button" data-action="synthetic">Start simulation</button><button type="button" data-action="stop">Stop input</button></div>
+      <div class="motion-toolbar"><label>Glove colors <select data-role="mode"><option value="green-green">Two green gloves</option><option value="red-green">Green + red</option></select></label>
+      ${screenSelection ? '' : '<button type="button" data-action="camera">Start camera</button><button type="button" data-action="synthetic">Start simulation</button><button type="button" data-action="stop">Stop input</button>'}</div>
       <button type="button" data-action="recalibrate" disabled>Recalibrate active player</button>
       <p class="motion-help">Face the camera and keep both gloves separately visible. The line between your hands points along the shot: vertical is straight ahead, leaning right aims right, leaning left aims left. Spread your hands for power.</p>
       <div class="motion-view"><canvas width="320" height="240" data-role="image"></canvas><canvas width="320" height="240" data-role="overlay" aria-label="Glove preview. Drag the gloves in simulation mode."></canvas></div>
       <p data-role="status" role="status">Choose an input source. Simulation needs no camera permission.</p>
       <div class="motion-metrics"><span>Aim <b data-role="angle">—</b></span><span>Power <b data-role="power">—</b></span><span>Ready <b data-role="ready">No</b></span></div>
       <p class="motion-small" data-role="timing">Waiting for frames</p>
-      <div class="motion-slots" data-role="slots"></div>
+      ${screenSelection ? '' : `<div class="motion-slots" data-role="slots"></div>
       <fieldset data-role="simulation" hidden><legend>Simulation · drag the colored gloves</legend>
         <label>Aim angle <input data-sim="angle" type="range" min="-85" max="85" step="1" value="0"></label>
         <label>Hand distance <input data-sim="distance" type="range" min="32" max="210" step="1" value="100"></label>
@@ -47,25 +48,24 @@ export class CalibrationPanel {
         <label>Background noise <input data-sim="noise" type="range" min="0" max="1" step="0.05" value="0.35"></label>
         <label>Brightness <input data-sim="brightness" type="range" min="0.1" max="1" step="0.05" value="1"></label>
         <div class="motion-checks"><label><input data-sim="hideAnchor" type="checkbox">Hide left glove</label><label><input data-sim="hideGuide" type="checkbox">Hide right glove</label><label><input data-sim="distractor" type="checkbox">Similar-color distractor</label><label><input data-sim="fragmented" type="checkbox">Split gloves and color specks</label></div>
-      </fieldset>
-      <details><summary>Color settings & sampling</summary><p class="motion-small">Recalibrate after changing colors. Choose a sample button, then click the center of a glove.</p>
-        <div class="motion-toolbar"><button type="button" data-pick="anchor">Sample left glove</button><button type="button" data-pick="guide">Sample right glove</button></div>
-        <label>Left hue <input data-color="anchor" type="range" min="0" max="359" value="120"></label>
-        <label>Right hue <input data-color="guide" type="range" min="0" max="359" value="0"></label>
-        <label>Hue tolerance ±° <input data-color="span" type="range" min="5" max="35" value="18"></label>
-        <label>Minimum saturation <input data-color="saturation" type="range" min="0.15" max="0.85" step="0.05" value="0.4"></label>
-        <label>Minimum brightness <input data-color="value" type="range" min="0.1" max="0.8" step="0.05" value="0.25"></label>
-      </details>
-      <fieldset data-role="calibration" hidden><legend data-role="calibration-title">Player calibration</legend>
-        <p class="motion-small">Stand in one place. Hold each pose for one second. Keep gloves distinct in the close pose; spread comfortably for the far pose.</p>
-        <p class="motion-small">Start with one hand above the other. Calibration sets the power range, not an angular offset. Leave aim inversion off to match the preview line.</p>
+      </fieldset>`}
+      <fieldset data-role="calibration" hidden><legend data-role="calibration-title">Three-pose calibration</legend>
+        <div class="calibration-players" role="group" aria-label="Choose a player to calibrate"><button type="button" data-calibration-player="A" aria-pressed="true">Player A</button><button type="button" data-calibration-player="B" aria-pressed="false">Player B</button></div>
         <div class="motion-toolbar">${(Object.keys(steps) as CalibrationStep[]).map((step, i) => `<button type="button" data-capture="${step}">${i + 1}. ${steps[step]}</button>`).join('')}</div>
         <progress data-role="progress" max="1" value="0"></progress><p data-role="calibration-note">Record the three poses in order.</p>
         <label class="motion-inline"><input type="checkbox" data-role="invert">Invert aim direction</label>
         <label class="motion-inline"><input type="checkbox" data-role="confirm-direction">Confirmed: turning right increases aim; spreading hands increases power</label>
         <div class="motion-toolbar"><button type="button" data-action="save" disabled>Save calibration</button><button type="button" data-action="cancel">Cancel calibration</button></div>
       </fieldset>
-      <p class="motion-help">After calibration, a visible hand vector enables aiming immediately. ${screenSelection ? 'Move your hand midpoint over an active bird beside the rink to read its ability. With contact enabled, tap to select; otherwise hold the close pose over the bird to select it.' : 'Move the midpoint left or right across the diagnostic slots to choose a bird.'} Enter locks, Space launches, Esc cancels.</p>`;
+      <details data-role="colors"><summary>Color settings & sampling</summary><p class="motion-small">Recalibrate after changing colors. Choose a sample button, then click the center of a glove.</p>
+        <div class="motion-toolbar"><button type="button" data-pick="anchor">Sample left glove</button><button type="button" data-pick="guide">Sample right glove</button></div>
+        <label>Left hue <input data-color="anchor" type="range" min="0" max="359" value="120"></label>
+        <label>Right hue <input data-color="guide" type="range" min="0" max="359" value="120"></label>
+        <label>Hue tolerance ±° <input data-color="span" type="range" min="5" max="35" value="18"></label>
+        <label>Minimum saturation <input data-color="saturation" type="range" min="0.15" max="0.85" step="0.05" value="0.4"></label>
+        <label>Minimum brightness <input data-color="value" type="range" min="0.1" max="0.8" step="0.05" value="0.25"></label>
+      </details>
+      `;
     mount.replaceChildren(this.root);
     this.canvas = this.get<HTMLCanvasElement>('[data-role="image"]');
     this.overlay = this.get<HTMLCanvasElement>('[data-role="overlay"]');
@@ -85,14 +85,21 @@ export class CalibrationPanel {
     this.get('[data-role="ready"]').textContent = 'No'; this.overlay.getContext('2d')!.clearRect(0, 0, 320, 240);
   }
   starting(): void { this.root.querySelectorAll<HTMLButtonElement>('[data-action="camera"],[data-action="synthetic"]').forEach(b => { b.disabled = true; }); this.status('Starting local tracking…'); }
-  source(camera: boolean): void { this.camera = camera; this.get('[data-role="simulation"]').hidden = camera; this.get('[data-role="source-label"]').textContent = camera ? 'Camera · mirrored preview' : 'Simulation · live tracking'; }
-  calibration(player: PlayerId): void {
+  source(camera: boolean): void { this.camera = camera; const simulation = this.root.querySelector<HTMLElement>('[data-role="simulation"]'); if (simulation) simulation.hidden = camera; this.get('[data-role="source-label"]').textContent = camera ? 'Camera · mirrored preview' : 'Simulation · live tracking'; }
+  calibration(player: PlayerId, players: readonly PlayerId[] = [player], recorded: CalibrationStep[] = [], sign: 1 | -1 = 1, confirmed = false): void {
     this.get<HTMLButtonElement>('[data-action="recalibrate"]').disabled = true;
     this.get('[data-role="calibration"]').hidden = false;
-    this.get('[data-role="calibration-title"]').textContent = `Player ${player} · three calibration poses`;
-    this.get<HTMLInputElement>('[data-role="confirm-direction"]').checked = false;
-    this.get<HTMLButtonElement>('[data-action="save"]').disabled = true;
-    this.root.querySelectorAll<HTMLElement>('[data-capture]').forEach(b => { delete b.dataset.done; });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-calibration-player]').forEach(button => {
+      const id = button.dataset.calibrationPlayer as PlayerId;
+      button.setAttribute('aria-pressed', String(id === player));
+      button.disabled = players.length === 1 || !players.includes(id);
+    });
+    this.get<HTMLInputElement>('[data-role="invert"]').checked = sign === -1;
+    this.get<HTMLInputElement>('[data-role="confirm-direction"]').checked = confirmed;
+    this.root.querySelectorAll<HTMLElement>('[data-capture]').forEach(b => {
+      if (recorded.includes(b.dataset.capture as CalibrationStep)) b.dataset.done = 'true'; else delete b.dataset.done;
+    });
+    this.canSave();
     this.progress(0, 'Record neutral, close and far poses in order.');
   }
   completedStep(step: CalibrationStep): void { this.get(`[data-capture="${step}"]`).dataset.done = 'true'; this.canSave(); }
@@ -101,14 +108,17 @@ export class CalibrationPanel {
   finishCalibration(): void { this.get('[data-role="calibration"]').hidden = true; this.get<HTMLButtonElement>('[data-action="recalibrate"]').disabled = false; }
   progress(value: number, message: string): void { this.get<HTMLProgressElement>('[data-role="progress"]').value = value; this.get('[data-role="calibration-note"]').textContent = message; }
   get sign(): 1 | -1 { return this.get<HTMLInputElement>('[data-role="invert"]').checked ? -1 : 1; }
+  get confirmed(): boolean { return this.get<HTMLInputElement>('[data-role="confirm-direction"]').checked; }
   invert(): void { const input = this.get<HTMLInputElement>('[data-role="invert"]'); input.checked = !input.checked; this.progress(1, `Aim direction ${input.checked ? 'inverted' : 'normal'}. Check the live readings before saving.`); }
   slots(options: { id: string; label: string; remaining: number }[], focused: string | null, progress: number): void {
+    if (this.screenSelection) return;
     this.get('[data-role="slots"]').replaceChildren(...options.map(option => {
       const el = document.createElement('span'); el.textContent = `${option.label} ×${option.remaining}`;
       el.className = option.id === focused ? 'focused' : ''; el.style.setProperty('--hold', `${option.id === focused ? progress * 100 : 0}%`); return el;
     }));
   }
   display(result: VisionResult, pair: HandPair | null, observation: Observation | null): void {
+    this.canvas.dataset.frameAt = String(Date.now());
     if (this.camera && this.video.readyState >= 2) this.canvas.getContext('2d')!.drawImage(this.video, 0, 0, 320, 240);
     const ctx = this.overlay.getContext('2d')!; ctx.clearRect(0, 0, 320, 240);
     for (const [id, candidates] of Object.entries(result.candidates)) {
@@ -134,6 +144,7 @@ export class CalibrationPanel {
     else if (action === 'recalibrate') this.actions.recalibrate();
     else if (action === 'save') this.actions.save(this.sign);
     else if (action === 'cancel') this.actions.cancel();
+    else if (button.dataset.calibrationPlayer) this.actions.selectPlayer(button.dataset.calibrationPlayer as PlayerId);
     else if (button.dataset.capture) this.actions.capture(button.dataset.capture as CalibrationStep);
     else if (button.dataset.pick) { this.picking = button.dataset.pick as ColorId; this.status('Click the center of a glove to sample its color'); }
   };

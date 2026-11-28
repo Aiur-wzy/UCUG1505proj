@@ -50,7 +50,7 @@ export function playerGuidance(state: GameState, gloves: GlovePreparation | unde
   }
   if (c.phase === 'armed') return show(owner + '● Locked', contact.ready ? motion ? 'Your hands can leave the camera view. Tap to launch.' : 'Tap to launch' : 'Space launches; Esc cancels.');
   if (c.phase === 'select') {
-    const side = duel && player === 'A' ? 'Left bird column' : 'Right bird column';
+    const side = motion ? 'Bird row above the camera' : duel && player === 'A' ? 'Left bird column' : 'Right bird column';
     const how = motion && contact.ready ? 'Point at a bird and tap.' : motion ? 'Point and hold close, or press 1–4.' : 'Click a bird or press 1–4.';
     return show(motion ? readyStatus : status + ' · Ready', side + ' · ' + how);
   }

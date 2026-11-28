@@ -9,6 +9,7 @@ import { drawShotPreview } from '../ui/shotPreview';
 import type { GameAudio } from '../audio';
 import { totalShots } from '../core/modeRules';
 import { language, translate } from '../../i18n';
+import { rinkRenderScale } from '../ui/renderScale';
 
 export class PlayScene extends Phaser.Scene {
   world!: PhysicsWorld;
@@ -20,30 +21,39 @@ export class PlayScene extends Phaser.Scene {
   private zoneLabels: Phaser.GameObjects.Text[] = [];
   private onTick: (() => void) | null = null;
   private predictionVisible = false;
+  private displayHeight = 720;
   constructor(private ready: (scene: PlayScene) => void, private audio: GameAudio) { super('PlayScene'); }
   create(): void {
     this.field = this.add.graphics(); this.graphics = this.add.graphics();
     this.world = new PhysicsWorld(this,
       (session, shot, balls) => this.events.emit('settled', session, shot, balls),
       message => this.events.emit('diagnostic', message));
-    const impact = () => { if (this.state?.context.phase === 'resolving' && !this.state.paused) this.audio.play('collision'); };
-    const collision = (event: { pairs: { bodyA: { isSensor: boolean }; bodyB: { isSensor: boolean } }[] }) => {
-      if (event.pairs.some(pair => !pair.bodyA.isSensor && !pair.bodyB.isSensor)) impact();
-    };
-    this.matter.world.on('collisionstart', collision);
-    this.events.on('wallbounce', impact);
+    const audible = () => this.state?.context.phase === 'resolving' && !this.state.paused;
+    const impact = (speed = 1, pan = 0) => { if (audible()) this.audio.play('wall', Math.min(1, .12 + speed / 18), pan); };
+    const collision = (speed = 1, pan = 0) => { if (audible()) this.audio.play('collision', Math.min(1, .12 + speed / 18), pan); };
+    const effect = (kind: 'repel' | 'attract', pan: number) => { if (audible()) this.audio.play(kind, 1, pan); };
+    this.events.on('birdimpact', collision); this.events.on('effectstart', effect); this.events.on('wallbounce', impact);
     for (let i = 0; i < totalShots('duel'); i++) this.owners.push(this.add.text(0, 0, '', { fontFamily: 'Segoe UI, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#24474a' }).setOrigin(0.5));
     for (let i = 0; i < Math.max(3, ...levels.map(level => level.scoringZones?.length ?? 3)); i++) this.zoneLabels.push(this.add.text(0, 0, '', { fontFamily: 'Segoe UI, sans-serif', fontSize: '13px', color: '#52746a' }).setOrigin(0.5));
-    this.events.once('shutdown', () => { this.world.destroy(); this.matter.world.off('collisionstart', collision); this.events.off('wallbounce', impact); this.events.removeAllListeners('settled'); this.events.removeAllListeners('diagnostic'); });
+    this.events.once('shutdown', () => { this.world.destroy(); this.events.off('birdimpact', collision); this.events.off('effectstart', effect); this.events.off('wallbounce', impact); this.events.removeAllListeners('settled'); this.events.removeAllListeners('diagnostic'); });
     this.ready(this);
   }
   bindTick(tick: () => void): void { this.onTick = tick; }
   setState(state: GameState): void {
-    if (!this.state || this.state.mode !== state.mode) {
-      const rink = rinkFor(state.mode);
-      this.scale.resize(rink.width, rink.height);
-    }
+    const changedMode = !this.state || this.state.mode !== state.mode;
     this.state = state;
+    if (changedMode) this.setDisplayHeight(this.displayHeight);
+  }
+  setDisplayHeight(cssHeight: number): void {
+    this.displayHeight = cssHeight;
+    const rink = rinkFor(this.state?.mode ?? 'solo');
+    const density = rinkRenderScale(rink.height, cssHeight, window.devicePixelRatio);
+    const width = rink.width * density, height = rink.height * density;
+    if (this.scale.gameSize.width !== width || this.scale.gameSize.height !== height) this.scale.setGameSize(width, height);
+    this.cameras.main.setSize(width, height).setZoom(density).centerOn(rink.width / 2, rink.height / 2);
+    for (const label of this.zoneLabels) label.setResolution(Math.min(4, density * rinkScale(this.state?.mode ?? 'solo')));
+    for (const label of this.owners) label.setResolution(density);
+    this.game.canvas.dataset.renderScale = String(density);
   }
   setPredictionVisible(visible: boolean): void { this.predictionVisible = visible; }
   private drawField(): void {
@@ -118,8 +128,9 @@ export class PlayScene extends Phaser.Scene {
     this.onTick?.(); this.world?.update(delta);
     if (!this.state || !this.graphics) return;
     this.drawField(); const g = this.graphics; g.clear();
-    for (const [index, ball] of this.world.balls.entries()) {
-      this.owners[index]?.setVisible(ball.inPlay && this.state.mode === 'duel');
+    // Draw every trail and bond beneath every bird. An attached bird can point to
+    // an earlier array entry; drawing its bond inline used to paint over that bird's face.
+    for (const ball of this.world.balls) {
       if (!ball.inPlay) continue;
       for (let i = 1; i < ball.trail.length; i++) g.lineStyle(3, ball.ownerId === 'A' ? 0x66a49a : 0xd78c70, i / ball.trail.length * 0.25).lineBetween(ball.trail[i - 1].x, ball.trail[i - 1].y, ball.trail[i].x, ball.trail[i].y);
       if (ball.effect.phase === 'active' && ball.effect.kind) {
@@ -130,8 +141,12 @@ export class PlayScene extends Phaser.Scene {
       }
       if (ball.sticky?.phase === 'attached') {
         const target = this.world.balls.find(other => other.id === ball.sticky!.targetId);
-        if (target?.inPlay) g.lineStyle(6, 0xd57e76, 0.7).lineBetween(ball.x, ball.y, target.x, target.y);
+        if (target?.inPlay) g.lineStyle(3, 0x789e8e, 0.5).lineBetween(ball.x, ball.y, target.x, target.y);
       }
+    }
+    for (const [index, ball] of this.world.balls.entries()) {
+      this.owners[index]?.setVisible(ball.inPlay && this.state.mode === 'duel');
+      if (!ball.inPlay) continue;
       this.drawBird(ball.x, ball.y, ball.typeId, ball.ownerId);
       this.owners[index].setText(this.state.mode === 'duel' ? ball.ownerId : '').setPosition(ball.x, ball.y + 7);
     }
@@ -148,8 +163,5 @@ export class PlayScene extends Phaser.Scene {
     g.lineStyle(2, 0x31514a).lineBetween(x - 7, y - 15, x - 10, y - 21).lineBetween(x - 7, y - 15, x - 3, y - 21);
     g.fillStyle(0x24474a).fillCircle(x - 6, y - 5, 2.6).fillCircle(x + 6, y - 5, 2.6);
     g.fillStyle(0xe58d4e).fillTriangle(x - 3, y - 1, x + 3, y - 1, x, y + 3);
-    if (type === 'repel') g.lineStyle(1.3, 0xb37c30).strokeCircle(x, y, 22);
-    if (type === 'attract') g.lineStyle(1.5, 0x3f79aa).strokeCircle(x, y, 22).strokeCircle(x, y, 24);
-    if (type === 'sticky') g.fillStyle(0xb94e57).fillCircle(x - 17, y + 9, 4).fillCircle(x + 17, y + 9, 4);
   }
 }

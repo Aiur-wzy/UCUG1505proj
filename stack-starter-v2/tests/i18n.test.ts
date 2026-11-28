@@ -12,7 +12,7 @@ describe('bilingual presentation messages', () => {
   });
   it.each([
     ['Team A · choose your next bird', 'A 队 · 请选择下一只鸟'],
-    ['Level 2 · Ramparts of Thorns', '第 2 关 · 荆棘壁垒'],
+    ['Level 2 · Ramparts of Thorns', '第 2 关 · 荆棘护栏'],
     ['Sunny, Normal, 2 remaining', '晴晴，普通，剩余 2 只'],
     ['Focus: Record neutral pose (1.5 s countdown)', '当前选项：记录中立姿势（倒计时 1.5 秒）'],
     ['Contact accepted. Contact ready.', '已接受触碰。 触碰已就绪。'],

@@ -114,7 +114,7 @@ export interface MotionHost {
   getContext(): ControlContext;
   submit(command: ControlCommand): CommandResult;
   report(feedback: InteractionFeedback): void;
-  /** Read current layout from the game window, including after resize or control detachment. */
+  /** Read normalized camera hit zones from the current layout. A row above the preview maps to its top band; legacy side columns map to viewport coordinates. Recompute after resize or detachment. */
   getBirdSelectionTargets?(): BirdSelectionTarget[];
   contactSelection?(): boolean;
   point?(x: number, y: number, atMs: number): void;
@@ -133,7 +133,8 @@ export interface MotionController {
   start(host: MotionHost): Promise<void>;
   /** May arrive before start. Must reset gesture candidates on a new contextId. */
   setContext(context: ControlContext): void;
-  calibrate(playerId: PlayerId): Promise<CalibrationResult>;
+  /** Optional player choices switch the calibration subject, never the active game turn. The result identifies the player actually saved. */
+  calibrate(playerId: PlayerId, players?: readonly PlayerId[]): Promise<CalibrationResult>;
   hasProfile?(playerId: PlayerId): boolean;
   isRunning?(): boolean;
   guided?(action: 'next' | 'back'): void;

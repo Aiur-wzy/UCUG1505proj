@@ -115,6 +115,8 @@ export class PhysicsWorld implements PhysicsPort {
       const a = this.balls.find(ball => ball.inPlay && ball.body === pair.bodyA);
       const b = this.balls.find(ball => ball.inPlay && ball.body === pair.bodyB);
       if (!a || !b) continue; // Walls / future obstacles cannot become a sticky partner.
+      const speed = Math.hypot(a.body.velocity.x - b.body.velocity.x, a.body.velocity.y - b.body.velocity.y);
+      this.scene.events.emit('birdimpact', speed, (a.body.position.x + b.body.position.x) / this.rink.width - 1);
       const busy = (id: string) => this.links.has(id) || [...this.links.values()].some(link => link.targetId === id);
       if (busy(a.id) || busy(b.id)) continue;
       // Only the bird being launched in this turn can originate a special effect.
@@ -207,8 +209,10 @@ export class PhysicsWorld implements PhysicsPort {
         if (ball.sticky) finishSticky(ball.sticky);
         this.scene.matter.world.remove(ball.body);
       }
+      const effectPhase = ball.effect.phase;
       if (ball.id === this.activeShot?.shotId) advanceEffect(ball.effect, isSlow(ball.body.speed, ball.body.angularSpeed), ball.inPlay, delta);
       else ball.effect.phase = 'done';
+      if (effectPhase !== 'active' && ball.effect.phase === 'active') this.scene.events.emit('effectstart', ball.effect.kind, ball.x / this.rink.width * 2 - 1);
       this.setRadialAnchor(ball, ball.inPlay && ball.id === this.activeShot?.shotId && ball.effect.phase === 'active');
     }
     for (const source of this.balls.filter(ball => ball.id === this.activeShot?.shotId && ball.inPlay && ball.effect.phase === 'active')) {
@@ -264,7 +268,7 @@ export class PhysicsWorld implements PhysicsPort {
           y: result.hits.includes('top') ? result.velocity.y : member.body.velocity.y,
         });
       }
-      if (result.hits.length) this.scene.events.emit('wallbounce');
+      if (result.hits.length) this.scene.events.emit('wallbounce', Math.hypot(incoming.x, incoming.y), ball.body.position.x / this.rink.width * 2 - 1);
     }
   }
   private resolveObstacles(previous: Map<string, Point>): void {
@@ -285,7 +289,7 @@ export class PhysicsWorld implements PhysicsPort {
         for (const member of members) this.scene.matter.body.setVelocity(member.body, {
           x: member.body.velocity.x + reflected.x - incoming.x, y: member.body.velocity.y + reflected.y - incoming.y,
         });
-        this.scene.events.emit('wallbounce');
+        this.scene.events.emit('wallbounce', Math.abs(incoming.x * normal.x + incoming.y * normal.y), ball.body.position.x / this.rink.width * 2 - 1);
       };
       let first: { t: number; normal: Point; move: Point } | null = null;
       for (const member of members) {

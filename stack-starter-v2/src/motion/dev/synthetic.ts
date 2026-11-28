@@ -1,4 +1,5 @@
 import type { GloveMode, Point } from '../types';
+import { defaultGloveMode } from '../colors';
 export interface SyntheticSettings {
   angle: number; distance: number; midpointX: number; midpointY: number;
   noise: number; brightness: number; hideAnchor: boolean; hideGuide: boolean; distractor: boolean; fragmented: boolean;
@@ -7,7 +8,7 @@ export interface SyntheticSettings {
 export class SyntheticScene {
   readonly settings: SyntheticSettings = { angle: 0, distance: 100, midpointX: 160, midpointY: 125,
     noise: 0.35, brightness: 1, hideAnchor: false, hideGuide: false, distractor: false, fragmented: false };
-  mode: GloveMode = 'red-green';
+  mode: GloveMode = defaultGloveMode;
   constructor(readonly canvas: HTMLCanvasElement) {}
   set(settings: Partial<SyntheticSettings>): void { Object.assign(this.settings, settings); this.draw(); }
   positions(): { anchor: Point; guide: Point } {

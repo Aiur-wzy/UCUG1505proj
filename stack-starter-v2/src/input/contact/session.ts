@@ -1,7 +1,7 @@
 import { contactSnapshotMaxAgeMs, contactTapMaxMs } from './timing';
 import { ContactClassifier, type ContactSignal } from './contactClassifier';
 import { LineDecoder, parseLine } from './protocol';
-import { bridgeTransport, VirtualTransport, type Transport, type VirtualFault } from './transport';
+import { bridgeTransport, VirtualTransport, type Transport } from './transport';
 import { InputHost } from '../inputHost';
 import './style.css';
 export interface PlayerAction { id: string; label: string; run(): void; }
@@ -15,8 +15,8 @@ export class ContactSession {
   private timer: ReturnType<typeof setInterval>;
   private actions: PlayerAction[] = []; private focused = ''; private revision = '';
   private gesture: { id: string; identity: string; target: string; captured: boolean } | null = null;
-  private sequence = 0; private armedAt = 0; private lastPhase = ''; private scanAt = 0; private virtualTimer?: ReturnType<typeof setTimeout>;
-  private signal = new AbortController(); private status = 'Choose real Arduino or a virtual device.'; private tests = 0;
+  private sequence = 0; private armedAt = 0; private lastPhase = '';
+  private signal = new AbortController(); private status = 'Choose real Arduino or a virtual device.';
   private connectingAt = 0; private awaitingOpen = false; private pressAt = 0;
   private closing: Promise<void> = Promise.resolve();
   private surfaceAbort: AbortController | null = null;
@@ -31,44 +31,22 @@ export class ContactSession {
   }
   constructor(private host: InputHost, mount: HTMLElement, private options: () => PlayerAction[], private back: () => void) {
     this.root.className = 'contact-panel'; this.root.id = 'contact-panel';
-    this.root.innerHTML = `<h2>Player controls</h2><p class="small-note">Release within 1.5 seconds to confirm. Hold continuously for 3 seconds to go back. A released partial hold does nothing.</p>
+    this.root.innerHTML = `
       <div class="contact-row"><select id="contact-source" aria-label="Contact device"><option value="virtual">Virtual contact</option><option value="real">Real Arduino (local bridge)</option></select><button id="contact-connect">Connect virtual device</button><button id="contact-disconnect">Disconnect</button></div>
       <div class="contact-row"><select id="contact-port" aria-label="Serial port"><option value="">Choose a port</option></select><button id="contact-refresh">Refresh ports</button><button id="contact-open">Open selected port</button></div>
       <p id="contact-status" role="status"></p><label>Confirmation <select id="contact-mode"><option value="two-step">Two-step: lock, then launch</option><option value="direct">Direct: lock and launch</option></select></label>
       <progress id="contact-progress" max="1" value="0" aria-label="Three second hold"></progress>
-      <div id="contact-virtual" class="contact-row"><button id="contact-touch">Touch / Hold</button><button id="contact-tap">Tap</button><button id="contact-hold">Hold 3 s</button><button id="contact-abort">Cancel touch</button></div>
-      <label><input type="checkbox" id="contact-test"> Contact test only (no game actions)</label><button id="finish-test" hidden>Finish testing</button><p id="contact-count">Test taps: 0</p>
-      <details><summary>Virtual fault tests</summary><div class="contact-row"><button data-fault="gap">Sequence gap</button><button data-fault="duplicate">Duplicate</button><button data-fault="stale">Stale event</button><button data-fault="heartbeat">Stop heartbeat</button><button data-fault="reset">Board reset</button><button data-fault="disconnect">Unplug</button><button data-fault="bounce">Debounced bounce model</button><button data-fault="overflow">Oversized line</button></div></details>
-      <label><input type="checkbox" id="contact-scan"> Scan options automatically (1.2 s)</label><p id="contact-focus" role="status">Choose an option below or point with the gloves.</p><div id="player-actions" class="player-actions"></div>`;
-    mount.prepend(this.root);
+      <div id="calibration-complete" class="calibration-complete" role="status" aria-live="polite" hidden><p data-calibrated-player="A" hidden></p><p data-calibrated-player="B" hidden></p></div>
+      `;
+    mount.append(this.root);
     this.classifier = new ContactClassifier(s => this.event(s), reason => this.fail(reason));
     const on = (el: EventTarget, type: string, fn: EventListener) => el.addEventListener(type, fn, { signal: this.signal.signal });
     on(this.el('#contact-source'), 'change', () => { this.wantsContact = true; this.disconnect(); this.el('#contact-connect').textContent = this.virtual ? 'Connect virtual device' : 'Connect local bridge'; this.paint(); });
     on(this.el('#contact-connect'), 'click', () => this.connect());
-    on(this.el('#contact-disconnect'), 'click', () => this.disconnect());
+    on(this.el('#contact-disconnect'), 'click', () => this.useKeyboardConfirmation());
     on(this.el('#contact-refresh'), 'click', () => this.transport?.send({ method: 'list', data: {} }));
     on(this.el('#contact-open'), 'click', () => this.open());
     on(this.el('#contact-mode'), 'change', () => this.setMode(this.el<HTMLSelectElement>('#contact-mode').value as typeof this.mode));
-    on(this.el('#contact-tap'), 'click', () => this.pulse(100));
-    on(this.el('#contact-hold'), 'click', () => this.pulse(3150));
-    on(this.el('#contact-abort'), 'click', () => this.abortTouch());
-    on(this.el('#contact-test'), 'change', () => { this.tests = 0; this.abortTouch(); });
-    on(this.el('#finish-test'), 'click', () => {
-      this.el<HTMLInputElement>('#contact-test').checked = false;
-      this.abortTouch();
-    });
-    on(this.el('#contact-scan'), 'change', () => { this.scanAt = performance.now(); });
-    const touch = this.el<HTMLButtonElement>('#contact-touch');
-    on(touch, 'pointerdown', e => { touch.setPointerCapture((e as PointerEvent).pointerId); this.touch(true); });
-    on(touch, 'pointerup', () => this.touch(false)); on(touch, 'pointercancel', () => this.abortTouch());
-    on(touch, 'keydown', e => { const k = e as KeyboardEvent; if (k.code === 'Space') { k.preventDefault(); k.stopPropagation(); if (!k.repeat) this.touch(true); } });
-    on(touch, 'keyup', e => { const k = e as KeyboardEvent; if (k.code === 'Space') { k.preventDefault(); k.stopPropagation(); this.touch(false); } });
-    on(touch, 'blur', () => { if (this.pending) this.abortTouch(); });
-    on(this.root, 'click', e => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-player-action],[data-fault]'); if (!b) return;
-      if (b.dataset.fault && this.transport instanceof VirtualTransport) this.transport.inject(b.dataset.fault as VirtualFault);
-      if (b.dataset.playerAction && !this.classifier.pressed && !this.el<HTMLInputElement>('#contact-test').checked) this.actions.find(a => a.id === b.dataset.playerAction)?.run();
-    });
     on(window, 'blur', () => { if (this.virtual && this.pending) this.abortTouch(); });
     on(document, 'visibilitychange', () => { if (document.hidden) { this.abortTouch(); if (this.transport) this.fail('Page hidden. Reconnect the device to discard buffered input.'); } });
     this.timer = setInterval(() => this.tick(), 30);
@@ -77,12 +55,12 @@ export class ContactSession {
   private el<T extends HTMLElement = HTMLElement>(q: string): T { return this.root.querySelector<T>(q)!; }
   private wantsContact = false;
   get preparation() {
-    return { active: this.active, requested: this.wantsContact, virtual: this.virtual, testing: this.el<HTMLInputElement>('#contact-test').checked,
+    return { active: this.active, requested: this.wantsContact, virtual: this.virtual, testing: false,
       setupTarget: !this.transport ? '#contact-connect' : !this.virtual && !this.handshake && !this.awaitingOpen && !this.connectingAt && !this.helloAt ? this.el<HTMLSelectElement>('#contact-port').value ? '#contact-open' : '#contact-port' : '',
       ready: this.handshake && this.classifier.ready, mode: this.mode, pending: this.pending,
       long: this.pending && performance.now() - this.pressAt > contactTapMaxMs, status: this.status };
   }
-  useKeyboardConfirmation(): void { this.el<HTMLInputElement>('#contact-test').checked = false; this.disconnect(); this.wantsContact = false; }
+  useKeyboardConfirmation(): void { this.disconnect(); this.wantsContact = false; }
   get virtual(): boolean { return this.el<HTMLSelectElement>('#contact-source').value === 'virtual'; }
   get active(): boolean { return this.transport !== null; }
   get pending(): boolean { return this.classifier.pressed; }
@@ -103,7 +81,6 @@ export class ContactSession {
     }
     const g = this.gesture;
     if (!g || g.identity !== this.identity()) return;
-    if (this.el<HTMLInputElement>('#contact-test').checked) { if (signal === 'tap') this.tests++; this.invalidate(); return; }
     if (c.phase === 'resolving') { this.invalidate(); return; }
     if (signal === 'hold') { this.invalidate(); this.back(); return; }
     if (c.scene === 'play' && !this.host.getSnapshot().paused && ['adjust', 'armed'].includes(c.phase)) {
@@ -119,15 +96,11 @@ export class ContactSession {
     this.invalidate();
   }
   point(x: number, y: number, at: number): void {
-    if (performance.now() - at > 250 || this.classifier.pressed || this.el<HTMLInputElement>('#contact-scan').checked) return;
+    if (performance.now() - at > 250 || this.classifier.pressed) return;
     if (this.host.getContext().phase === 'select' && !this.host.getSnapshot().paused) {
       const bird = this.host.getBirdSelectionTargets?.().find(b => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
       if (bird) { this.focused = `bird-${bird.id}`; return; }
     }
-    const view = this.root.ownerDocument.defaultView!;
-    const px = x * view.innerWidth, py = y * view.innerHeight;
-    const target = [...this.el('#player-actions').querySelectorAll<HTMLElement>('button')].find(el => { const r = el.getBoundingClientRect(); return px >= r.left && px <= r.right && py >= r.top && py <= r.bottom; });
-    if (target) this.focused = target.dataset.playerAction!;
   }
   async connect(): Promise<void> {
     this.wantsContact = true; this.disconnect(); const generation = this.generation;
@@ -163,9 +136,8 @@ export class ContactSession {
     if (m.method === 'error' || m.method === 'close') this.fail(`Serial ${m.method}: ${String(m.data)}`);
   }
   private hello(): void { this.helloSent = performance.now(); this.transport?.send({ method: 'write', data: `CC1 HELLO ${this.nonce}\n` }); }
-  private touch(value: boolean): void { if (this.transport instanceof VirtualTransport) this.transport.touch(value); }
-  private pulse(ms: number): void { if (this.classifier.pressed) return; this.touch(true); this.virtualTimer = setTimeout(() => this.touch(false), ms); }
-  private abortTouch(): void { clearTimeout(this.virtualTimer); this.classifier.abortGesture(); this.host.setContactReady(false); this.touch(false); }
+  simulateContact(value: boolean): void { if (this.transport instanceof VirtualTransport) this.transport.touch(value); }
+  private abortTouch(): void { this.classifier.abortGesture(); this.host.setContactReady(false); this.simulateContact(false); }
   private fail(reason: string): void { this.disconnect(); this.status = reason; }
   disconnect(): void { this.generation++; const old = this.transport; this.transport = null; if (old) this.closing = Promise.resolve(old.close()); this.handshake = false; this.helloAt = 0; this.connectingAt = 0; this.awaitingOpen = false; this.decoder.reset(); this.classifier.reset(); this.abortTouch(); this.host.setContactReady(false); this.status = 'Disconnected.'; }
   private tick(): void {
@@ -178,26 +150,17 @@ export class ContactSession {
     const next = this.options(), revision = next.map(a => a.id).join('|'); this.actions = next;
     if (revision !== this.revision) {
       this.revision = revision; this.invalidate(); this.focused = next[0]?.id ?? '';
-      this.el('#player-actions').replaceChildren(...next.map(a => { const b = document.createElement('button'); b.dataset.playerAction = a.id; b.textContent = a.label; return b; }));
     }
     if (this.gesture && this.gesture.identity !== this.identity()) { this.invalidate(); this.classifier.abortGesture(); }
-    if (this.el<HTMLInputElement>('#contact-scan').checked && !this.classifier.pressed && now - this.scanAt >= 1200 && next.length) { this.scanAt = now; this.focused = next[(next.findIndex(a => a.id === this.focused) + 1) % next.length].id; }
     this.paint();
   }
   private paint(): void {
     this.el('#contact-status').textContent = `${this.virtual ? 'SIMULATED INPUT · ' : ''}${this.status}${this.classifier.ready ? ' Contact ready.' : ''}`;
     this.el<HTMLProgressElement>('#contact-progress').value = this.classifier.progress;
-    this.el('#finish-test').hidden = !this.el<HTMLInputElement>('#contact-test').checked;
-    this.el('#contact-count').textContent = `Test taps: ${this.tests}`;
-    this.el('#contact-virtual').hidden = !this.virtual;
     this.el('#contact-port').parentElement!.hidden = this.virtual;
     this.el<HTMLButtonElement>('#contact-open').disabled = !this.transport || !this.el<HTMLSelectElement>('#contact-port').value || this.awaitingOpen || this.handshake;
     const c = this.host.getContext(); this.el<HTMLSelectElement>('#contact-mode').disabled = this.pending || c.phase === 'armed' || c.phase === 'resolving' || c.scene === 'calibration';
     const guide = this.root.parentElement?.querySelector<HTMLButtonElement>('#landing-preview'); if (guide) guide.disabled = this.pending;
-    const releaseHint = performance.now() - this.pressAt > contactTapMaxMs
-      ? 'hold for 3 seconds for the long action' : 'release within 1.5 seconds to confirm';
-    this.el('#contact-focus').textContent = this.pending ? `Hold ${Math.min(3, this.classifier.progress * 3).toFixed(1)} / 3 s · ${releaseHint}` : `Focus: ${this.actions.find(a => a.id === this.focused)?.label ?? (c.phase === 'adjust' ? this.mode === 'direct' ? 'Tap to launch' : 'Tap to lock' : c.phase === 'armed' ? 'Tap to launch' : 'Waiting')}`;
-    for (const b of this.el('#player-actions').querySelectorAll<HTMLElement>('button')) b.classList.toggle('contact-focused', b.dataset.playerAction === this.focused);
   }
   destroy(): void { this.disconnect(); this.surfaceAbort?.abort(); clearInterval(this.timer); this.signal.abort(); this.root.remove(); }
 }

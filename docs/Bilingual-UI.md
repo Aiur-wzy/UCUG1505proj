@@ -16,7 +16,7 @@
 - 动态文本使用 `{0}`、`{1}` 等占位符，两种语言必须保持相同的占位符集合。优先使用完整句子词条，避免拼接后产生难以翻译的语序。
 - DOM 文本与辅助属性由 `mountLocalization` 在显示层更新，保留英文原文以便切回；不得翻译业务状态、按钮数据属性、输入数值或通信载荷。
 - Canvas 文案通过 `translate()` 绘制；语言切换需要更新文字，但不得重建物理世界。新增显示窗口应使用相同语言状态并更新文档 `lang`。
-- 地图名称：First Light / 初光；Ramparts of Thorns / 荆棘壁垒；Rivals in the Narrows / 狭路争锋；Fortune on Every Wind / 顺风好运；Hearts in Harmony / 心心相印。
+- 地图名称：First Light / 初来乍到；Ramparts of Thorns / 荆棘护栏；Rivals in the Narrows / 冤家路窄；Fortune on Every Wind / 八方来财；When Smiles Bloom / 喜笑颜开。
 - 鸟类名称：Sunny / 晴晴；Puff / 泡泡；Orbit / 星环；Peach / 桃桃。
 
 ## 验收要求
@@ -25,6 +25,16 @@
 2. 两种语言检查菜单、局内、结算、校准和触碰设置，布局不遮挡操作。中文窄屏仍能使用语言开关。
 3. 刷新保留选择；主窗口与分离控制窗口任一处切换时同步更新。
 4. 锁定投掷后切换，游戏快照不变；设备连接、触碰模式、进行中的校准样本保持。
-5. 运行 `scripts/i18n-browser-check.mjs` 和既有 `scripts/ui-browser-check.mjs`。脚本使用 Playwright，可通过 `FLOCK_PLAYWRIGHT`、`FLOCK_BROWSER`、`FLOCK_TEST_URL`、`FLOCK_TEST_OUTPUT` 指定环境；启动本地构建预览后执行。
+5. 运行 `scripts/i18n-browser-check.mjs` 和 `scripts/control-panel-browser-check.mjs`、`scripts/camera-preview-browser-check.mjs`（覆盖当前独立控制台与自动摄像头流程）。脚本使用 Playwright，可通过 `FLOCK_PLAYWRIGHT`、`FLOCK_BROWSER`、`FLOCK_TEST_URL`、`FLOCK_TEST_OUTPUT` 指定环境；启动本地构建预览后执行。
 
 词条校验只检查译文和占位符结构，不能代替新增文案的人工覆盖检查或浏览器排版验收。
+
+控制台现固定为独立窗口。键鼠模式仅保留顶部标题／语言、同步的键鼠／手套切换、落点预览和角度／力度；截图指定的六组冗余内容不显示。游戏左侧“键鼠／手套”同步当前输入方式，手套默认双绿且自动请求摄像头。英文按钮为 Mouse & keys / Gloves；语言切换不得重启摄像头。
+
+手套模式保留相同基础面板，之后严格依次显示：设备连接／确认方式、手套追踪画面、三个姿势校准、默认折叠的颜色设置。旧的阶段指南、虚拟触碰按钮、测试／故障／扫描选项、操作列表和模拟诊断滑块已移除。真实设备仍可选择串口，校准过程中顶部角度和力度仍可见。手套模式自动开启摄像头；启动摄像头／启动模拟／停止输入按钮仅保留在开发实验页。
+
+校准标题固定为“三个姿势校准 / Three-pose calibration”。原来的两段开场说明替换为玩家 A/B 按钮：单人固定 A 且不能切换，双人可以选择任一玩家，切换保留该玩家录好的姿势与方向设置。保存后，在设备连接区末尾显示“玩家X已完成校准 / Player X has completed calibration.”；状态来自实际校准档案，颜色变化或结束摄像头会话后会清除。使用 `scripts/calibration-players-browser-check.mjs` 检查单人锁定、双人乱序保存、切换时采样隔离、双语与窄窗口排版。
+
+主菜单标题下方的两行副标题已删除。页首品牌和标语、主菜单英文眉题和大标题、插画中的两处文案、整行页脚固定为英文（`data-no-i18n` / `lang="en"`）；声音开关、模式、开始游戏和其他操作仍随语言切换。
+
+主菜单的输入选择只保存下一局设置，必须点击“开始游戏 / Start a flight”才进入游戏并开启控制台／摄像头；菜单就绪提示和本地游玩脚注已移除，底部三步说明采用双语编号卡片。校准中可返回主菜单并安全取消尚未完成的摄像头请求。

@@ -79,7 +79,7 @@ try {
   });
   await calibrate();
   record('split glove masks and detached same-colour specks allow initial calibration');
-  await page.waitForFunction(() => document.querySelector('[data-role="calibration-title"]').textContent.includes('B'));
+  await page.locator('[data-calibration-player="B"][aria-pressed="true"]').waitFor();
   await calibrate(70, 210);
   assert.deepEqual((await inspect()).diagnostics.profileVersions, { A: 1, B: 1 });
   record('three continuous calibration samples per player; A/B profiles stay independent');

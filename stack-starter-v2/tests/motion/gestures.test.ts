@@ -3,6 +3,14 @@ import { MotionGestures } from '../../src/motion/gestures';
 import { context, observation } from './helpers';
 const targets = ['normal', 'repel', 'attract', 'sticky'].map((id, i) => ({ id, left: .65, right: .75, top: .2 + i * .15, bottom: .3 + i * .15 }));
 describe('phase-one hybrid input', () => {
+  const row = ['normal','repel','attract','sticky'].map((id,i) => ({ id, left:i/4, right:(i+1)/4-.01, top:0, bottom:.28 }));
+  it.each(row)('shows the ability for top camera slot $id immediately without consuming a bird', target => {
+    const g = new MotionGestures(), c = context({contactEnabled:true});
+    const midpoint = {x:(target.left+target.right)/2, y:.15*.75};
+    for (let t=0;t<=1000;t+=50) expect(g.update(c, observation(t,{midpoint}),row)).toMatchObject({focusedBallId:target.id,intent:null});
+    expect(g.update(c, observation(1050,{midpoint:{...midpoint,y:.5*.75}}),row).focusedBallId).toBeNull();
+    expect(c.selectedBallId).toBeNull();
+  });
   it.each(targets)('hovers and selects visible vertical target $id using height-normalized camera coordinates', target => {
     const g = new MotionGestures(), c = context();
     const midpoint = { x: .7, y: (target.top + target.bottom) / 2 * .75 };

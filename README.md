@@ -22,11 +22,23 @@ Start with [Contact setup and play](docs/Contact-Input-User-Guide.md). Developer
 
 On Windows, double-click `Start-Game.cmd` at the repository root, then open http://127.0.0.1:4173/. The launcher builds the current source. This machine has a private Node 24 runtime in `.local/node24`; other machines need Node 24 installed.
 
-Desktop play opens a separate control window by default. The main game screen keeps the entire portrait rink and all bird choices. Solo choices form one compact vertical column beside the right edge of the rink: **Sunny, Puff, Orbit, Peach**, matching keys **1–4** from top to bottom. Each icon has a lower-right **2× / 1× / 0×** badge showing remaining inventory. In duel, A has its own column on the left and B on the right, with separate counts and only the active side enabled. Counts update immediately on a successful launch and restore on retry. Hover with the mouse, focus with the keyboard, or move the glove midpoint onto a bird to reveal its ability bubble. Duel bubbles open toward available space.
+Controls always open in an independent window on desktop and mobile. The main game screen keeps the entire portrait rink and all bird choices. In keyboard mode, solo choices form one compact vertical column beside the right edge of the rink: **Sunny, Puff, Orbit, Peach**, matching keys **1–4** from top to bottom. Each icon has a lower-right **2× / 1× / 0×** badge showing remaining inventory. In duel, A has its own column on the left and B on the right, with separate counts and only the active side enabled. Counts update immediately on a successful launch and restore on retry. Hover with the mouse, focus with the keyboard, or move the glove midpoint onto a bird to reveal its ability bubble. Duel bubbles open toward available space.
 
-The control window contains exact aim angles and power percentages, launch, input settings, camera preview and calibration. The game area has no aim or power numbers and no instruction sidebar; a longer rink arrow indicates more power. Closing it or choosing **Dock controls** moves those controls back below the game. **Controls** opens it again. If popups are blocked, the controls remain available on the game page. Disable the separate-window option on the menu to start with combined controls.
+The control window places its title and language switch at the top, followed by the same keyboard/glove selector as the game sidebar, landing preview and aim/power sliders. Glove mode keeps that base visible and appends device connection, glove tracking/preview, three-pose calibration, then collapsed color settings, in that order. Repeated guidance, phase steps, shot buttons, diagnostic controls and duplicate navigation are removed in both modes. Real-device port selection remains available; draggable simulation is available in the development lab. Use Enter to lock, Space to launch and Esc to cancel. The main game shows a live power percentage at the top right while aiming. Closing the control window keeps its live contents hidden; **Controls** reopens the same session. If the browser blocks it, allow popups and retry. An initial blocked window keeps the player on the menu instead of starting inaccessible calibration. There is no dock action or separate-window checkbox.
 
 Use **Fullscreen** for a larger game display. The rink is fitted to the available viewport without cropping or stretching; the four bird choices stay on the right.
+
+## Expanded rink, live camera and shot feedback
+
+The desktop game puts navigation, scores and actions in a left sidebar. The complete rink uses the available height and a 2-3x render buffer adapted to the display; physics and aiming keep the same world coordinates. Fullscreen uses the full viewport width even with detached controls. Repel and Attract birds have no permanent outer rings. Their radial effect appears only while the skill is active. Sticky birds have no permanent red dots outside the body.
+
+In glove mode, four birds form a horizontal row directly above a larger tracked camera, with matching widths. In duel the row shows the active team's inventory. Raise the hand midpoint into the top band of the mirrored camera and move left/right: the corresponding bird highlights and shows its ability immediately. Leaving the band hides it. Close-pose dwell or copper contact confirms selection. Both windows share the same stream, including when the control window is closed and reopened.
+
+Phase transitions appear in the center for 1.6 seconds, at most once per turn, even after pause/resume, unlocking or cancelling a selection. Launching clears the preceding phase notice and does not display a glide notice. Each settled shot shows its net change (`+4`, `−2` or “No score change” / “分数不变”) in a centered card for 2.4 seconds, then disappears. Duel feedback identifies the shooter and both team changes. Final-shot feedback finishes before the result screen appears. No permanent phase or score-change card remains beside the rink.
+
+Original Web Audio sounds provide a launch whoosh, strength-sensitive bird and bank impacts, water-like Repel pulses and an inward Attract wind. Sounds are synthesized or served from bundled local recordings, and all follow the sound toggle.
+
+A compact power card at the top right shows the live percentage and a meter while aiming with either keyboard/mouse or gloves. Locking preserves the shot's power and changes the card to a warm locked style. It stays outside the rink and camera, and hides during selection, flight, pause and results.
 
 ## Controls
 
@@ -39,17 +51,19 @@ Use **Fullscreen** for a larger game display. The rink is fitted to the availabl
 | Launch | Space |
 | Cancel / unlock | Esc |
 
-The game footer shows a brief turn status; detailed steps and instructions stay in the control panel. A lock expires after five seconds. Turns advance only when all birds and effects have settled. The final throw opens the result screen in both windows. Input fields and sliders retain their normal keyboard behavior.
+Brief centered notifications mark selection/aiming phase changes; locked aim is shown only by the gold lock badge on the right-side power card. The badge disappears when the lock ends. Glove setup instructions stay in the control panel. A lock expires after five seconds. Turns advance only when all birds and effects have settled. The final throw opens the result screen in both windows. Input fields and sliders retain their normal keyboard behavior.
+
+Sound output is boosted to 1.8x after compression (20% above the previous 1.5x). Successful bird selection uses a short Kenney CC0 pluck. Every score recap plays the three-note ascending cue; when the final recap finishes and results appear, victory plays a local CC0 applause/cheer mix and defeat plays an original descending arcade phrase. Duel ties use a neutral chime. Audio sources/licenses are in `stack-starter-v2/public/audio`; muting or leaving/restarting cancels pending and active sounds. Sticky bonds and motion trails render beneath all bird bodies to avoid colored overlays on a partner.
 
 In solo the top bar shows **Target**, **Current score** and **Throws** in that order, with the current score highlighted. In duel, A and its score sit on the far left, B and its score mirror them on the far right, and Throws sits at the top right of the game heading. Scores update after each throw settles and match the control window. The active team is highlighted, and the same scores appear in the control window.
 
 ## Maps
 
-1. **First Light**
-2. **Ramparts of Thorns**
-3. **Rivals in the Narrows**
-4. **Fortune on Every Wind**
-5. **Hearts in Harmony**
+1. **First Light / 初来乍到**
+2. **Ramparts of Thorns / 荆棘护栏**
+3. **Rivals in the Narrows / 冤家路窄**
+4. **Fortune on Every Wind / 八方来财**
+5. **When Smiles Bloom / 喜笑颜开**
 
 Switch solo levels directly by clicking a name in the row above the score. On narrow screens, use the Level dropdown instead. Navigation remains available in fullscreen. Switching starts the chosen level with its original birds, inventory and score, and updates the same control window. Clicking the current level leaves the round unchanged. Switching is temporarily disabled during a throw or glove calibration.
 
@@ -76,7 +90,7 @@ Switch solo levels directly by clicking a name in the row above the score. On na
 
 ## Glove input
 
-Choose **Colored gloves + keyboard** on the menu. In the control window, start the camera or the synthetic simulation and record neutral, close and far poses. The simulation uses the same local OpenCV pipeline as camera input and requests no camera permission.
+Choose **Colored gloves** on the menu, then click **Start a flight** to enter the game and open its independent control window/camera. Menu choices alone do not start play or calibration. During play, **Gloves** in either window starts the camera immediately, with **Two green gloves** selected by default. Use the Three-pose calibration section to record neutral, close and far poses. Solo is locked to Player A; duel lets you choose A or B without changing the game turn. Switching keeps completed pose samples for each player. Saved players are listed at the bottom of the device connection section. The sidebar’s **Mouse & keys** button also exits calibration and restores keyboard play. Browser camera permission is still required. The development simulation uses the same local OpenCV pipeline and requests no camera permission.
 
 The hand line in the mirrored preview now aligns directly with the shot: one hand above the other means straight ahead (0°), leaning right aims right, and leaning left aims left. The simulator's angle slider uses the same convention. Calibration sets comfortable distance/power limits, without rotating the hand line to a new zero. Leave **Invert aim direction** off for direct alignment. Separated vertical gloves work in both red/green and double-green modes. After this update, refresh and repeat calibration.
 
@@ -105,6 +119,6 @@ npm.cmd run preview
 
 Diagnostics: `/dev/game.html` for game input and physics, `/dev/motion.html` for glove tracking and calibration, and `/dev/stack.html` for the original environment check. These pages are included in the build.
 
-All game content must remain English. `AGENTS.md` records this requirement; `check:english` runs automatically during the build and rejects Chinese text in game source, assets and HTML metadata. Shared protocol versions remain 1.1 for public input and 1.0 for the vision worker.
+Player-facing game content supports Simplified Chinese and English. The header brand/tagline, menu eyebrow/title, illustration note/sticker and site footer remain English in both languages. The two-line menu subtitle is removed. `AGENTS.md` records the requirements; `check:i18n` validates the bilingual catalog during the build (`check:english` is its compatibility alias).
 
 Latest verification: [In-game level navigation](tasks/records/Level-navigation-20261122.md). Earlier coverage: [Duel maps and landing preview](tasks/records/Duel-maps-preview-20261122.md).

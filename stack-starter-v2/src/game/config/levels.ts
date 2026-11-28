@@ -10,7 +10,7 @@ export interface Level {
   inventory: Inventory; initialBalls: (Point & { typeId: BallTypeId })[];
 }
 
-const names = ['First Light', 'Ramparts of Thorns', 'Rivals in the Narrows', 'Fortune on Every Wind', 'Hearts in Harmony'];
+const names = ['First Light', 'Ramparts of Thorns', 'Rivals in the Narrows', 'Fortune on Every Wind', 'When Smiles Bloom'];
 const hints = ['Thread the gap between the banks. Land in the top square for 4 points; reach 6 to pass.', 'Guide the waiting Sunny past the bowtie. Reach the small top square and score 11.', 'Two Sunny birds, five throws. Bank around the diagonal barrier toward the upper-right 4-point zone.', 'Two Peach birds, five throws. Bring the two waiting Sunny birds into the central squares.', 'Bank around the chevrons. Guide three waiting Sunny birds toward either 4-point square to reach 14.'];
 export const levels: Level[] = defaults.soloLevels.map((level, index) => ({
   ...level, name: names[index], hint: hints[index], inventory: { ...defaults.inventory, ...level.inventory },
