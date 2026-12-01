@@ -40,12 +40,21 @@ export class MotionBridge {
       while (pending.size) {
         const result = await this.controller!.calibrate(pending.values().next().value!, players);
         if (generation !== this.generation) return;
-        if (!result.ok) throw new Error(result.reason ?? 'Calibration was not completed');
+        if (!result.ok) {
+          if (result.reason === 'Calibration cancelled' && this.controller.isRunning?.()) {
+            this.host.setCalibrating(false);
+            return;
+          }
+          throw new Error(result.reason ?? 'Calibration was not completed');
+        }
         pending.delete(result.playerId);
         // Changing glove colors invalidates every profile, including a player saved earlier in this workflow.
-        for (const player of players) if (this.controller!.hasProfile && !this.controller!.hasProfile(player)) pending.add(player);
+        const saved = this.controller.preparation?.().saved;
+        for (const player of players) {
+          if (force && saved ? !saved.includes(player) : this.controller.hasProfile && !this.controller.hasProfile(player)) pending.add(player);
+        }
       }
-      this.host.setCalibrating(false); this.notice('Calibration saved for this camera session.');
+      this.host.setCalibrating(false); this.notice(force ? 'Calibration saved for this camera session.' : 'Using default calibration.');
     } catch (error) {
       if (generation !== this.generation) return;
       this.stop(); this.host.setCalibrating(false);

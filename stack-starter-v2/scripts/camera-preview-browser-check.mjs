@@ -32,6 +32,9 @@ try{
   await panel.locator('[data-language]').selectOption('en');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');assert.equal(await page.evaluate(()=>window.cameraRequests),1);
   assert.equal(await panel.locator('[data-role="mode"] option:checked').textContent(),'Two green gloves');
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().scene === 'play');
+  await panel.locator('[data-action=recalibrate]').click();
+  await panel.locator('[data-role=calibration]').waitFor();
   for (const lang of ['en','zh-CN']) {
     await panel.locator('[data-language]').selectOption(lang);
     await panel.setViewportSize({width:680,height:900});
@@ -93,7 +96,8 @@ try{
   }
   await game.locator('#input-select').selectOption('motion');
   const opening=game.waitForEvent('popup');await game.locator('#start-game').click();const consolePage=await opening;
-  await consolePage.locator('[data-role=calibration]').waitFor();
+  await consolePage.locator('[data-calibrated-player=A]').filter({hasText:/default calibration|默认校准/}).waitFor();
+  assert.equal(await consolePage.locator('[data-role=calibration]').isVisible(),false);
   for(const lang of ['zh-CN','en']) {
     await consolePage.locator('[data-language]').selectOption(lang);
     for(const width of [680,380]) {

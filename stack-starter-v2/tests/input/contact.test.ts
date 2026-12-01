@@ -15,12 +15,30 @@ function device() {
   return { c, packet, signals, faults, cycle };
 }
 describe('CC1 framing and validation', () => {
+  it('recovers monitor-only D3 after missing heartbeats or edges without issuing gestures or disconnecting', () => {
+    const { c, signals, faults } = device();
+    const level = (seq: number, ms: number, down: boolean) => c.packet({kind: 'EDGE', nonce: 'n', seq, ms, channel: 1, down}, ms + 10000, true);
+    level(4, 200, true);
+    expect(c.contactDown).toBe(true);
+    expect(c.pressed).toBe(false);
+    c.tick(12000, true);
+    expect(c.contactDown).toBeNull();
+    level(9, 3000, false);
+    expect(c.contactDown).toBe(false);
+    expect(faults).toEqual([]);
+    expect(signals.filter(s => s !== 'clear')).toEqual([]);
+  });
   it('assembles arbitrarily split and adjacent lines, stripping CR', () => {
     const decoder = new LineDecoder(), lines: string[] = [];
     for (const chunk of ['CC1 RE', 'ADY n 1 0\r\nCC1 STATE n ', '1 0 0 0\n']) for (const b of new TextEncoder().encode(chunk)) { const line = decoder.byte(b); if (line !== null) lines.push(line); }
     expect(lines.map(parseLine)).toHaveLength(2); expect(parseLine(lines[1])).toMatchObject({ kind: 'STATE', down: false });
   });
-  it.each(['CC1 READY n 2 0', 'CC1 EDGE n 1 -1 0 DOWN', 'CC1 EDGE n 1 0 1 DOWN', 'CC1 STATE n 1 0 0 3', 'CC1 STATE n 4294967296 0 0 0', 'CC1 EDGE n 1 0 0 DOWN extra', 'noise'])('rejects %s', line => expect(parseLine(line)).toBeNull());
+  it.each(['CC1 READY n 3 0', 'CC1 EDGE n 1 -1 0 DOWN', 'CC1 EDGE n 1 0 2 DOWN', 'CC1 STATE n 1 0 0 3', 'CC1 STATE n 4294967296 0 0 0', 'CC1 EDGE n 1 0 0 DOWN extra', 'noise'])('rejects %s', line => expect(parseLine(line)).toBeNull());
+  it('reads both UNO generations and independent player channels', () => {
+    expect(parseLine('CC1 READY n 1 80')).toMatchObject({ channels: 1 });
+    expect(parseLine('CC1 READY n 2 80')).toMatchObject({ channels: 2 });
+    expect(parseLine('CC1 EDGE n 1 95 1 DOWN')).toMatchObject({ channel: 1, down: true });
+  });
   it('drops oversized input until newline and then recovers', () => {
     const decoder = new LineDecoder(); const lines: string[] = [];
     for (const b of new TextEncoder().encode('x'.repeat(129) + '\nCC1 READY n 1 0\n')) { const line = decoder.byte(b); if (line !== null) lines.push(line); }
@@ -35,6 +53,21 @@ describe('contact timing and recovery', () => {
     const d = device(); d.packet(200, true, true); for (let t = 500; t <= 3000; t += 500) d.packet(t, true);
     d.c.tick(13199); expect(d.signals).not.toContain('hold'); d.c.tick(13200); d.c.tick(13201); d.packet(3300, false, true);
     expect(d.signals.filter(s => s === 'hold')).toHaveLength(1); expect(d.signals).not.toContain('tap');
+  });
+  it('reports the physical level even when a startup-held contact cannot trigger an action', () => {
+    const d = device();
+    d.c.packet({ kind: 'READY', nonce: 'n', ms: 0 }, 10000);
+    expect(d.c.contactDown).toBeNull();
+    d.c.packet({ kind: 'STATE', nonce: 'n', seq: 1, ms: 0, channel: 0, down: true }, 10000);
+    expect(d.c.contactDown).toBe(true);
+    expect(d.c.pressed).toBe(false);
+    d.c.abortGesture();
+    expect(d.c.contactDown).toBe(true);
+    d.c.packet({ kind: 'EDGE', nonce: 'n', seq: 2, ms: 20, channel: 0, down: false }, 10020);
+    expect(d.c.contactDown).toBe(false);
+    d.c.reset();
+    expect(d.c.contactDown).toBeNull();
+    expect(d.signals).not.toContain('tap');
   });
   it('release recognizes a hold when the host timer has not run', () => { const d = device(); d.cycle(3000); expect(d.signals.filter(s => s === 'hold')).toHaveLength(1); });
   it('does not accumulate separate contacts', () => { const d = device(); d.cycle(1500); d.c.tick(11800); d.packet(1900, true, true); d.packet(2400, true); d.packet(2900, true); d.packet(3400, false, true); expect(d.signals).not.toContain('hold'); });
@@ -61,6 +94,14 @@ describe('contact timing and recovery', () => {
     const m = new DebounceModel(), edges: boolean[] = [];
     for (let t = 0; t < 400; t++) { const down = (t >= 110 && t < 114) || (t >= 116 && t < 118) || (t >= 120 && t < 200) || (t >= 205 && t < 208); const e = m.sample(down, t); if (e !== null) edges.push(e); }
     expect(edges).toEqual([true, false]);
+  });
+  it('accepts fresh heartbeats across gradual device clock drift while rejecting a sudden late packet', () => {
+    const d = device();
+    for (let n = 1; n <= 240; n++) d.packet(n * 500, false, false, 10000 + n * 502);
+    expect(d.faults).toEqual([]);
+    d.packet(120500, true, true, 10000 + 241 * 502 + 350);
+    expect(d.faults).toEqual(['A contact packet arrived late.']);
+    expect(d.signals).not.toContain('down');
   });
 });
 describe('authoritative contact shot transaction', () => {

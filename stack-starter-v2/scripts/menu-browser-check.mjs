@@ -64,7 +64,10 @@ try{
   assert.equal(await page.locator('#control-deck').count(),0);
   assert.equal(await page.evaluate(()=>window.canvasFocusCalls),0,'Start must not pull focus back to the game, even if native popup focus arrives late');
   assert.equal((await state()).mode,'duel');assert.equal((await state()).levelIndex,2);
-  assert.equal((await state()).context.scene,'calibration');assert.equal((await state()).paused,false);
+  assert.equal((await state()).context.scene,'play');assert.equal((await state()).paused,false);
+  assert.deepEqual(await page.evaluate(()=>window.__flockDebug.motion.preparation().defaultsInUse),['A','B']);
+  await panel.locator('[data-action=recalibrate]').click();
+  await panel.locator('[data-role=calibration]').waitFor();
   assert.equal(await page.evaluate(()=>window.mediaCalls),1);
   await panel.locator('[data-input-source="keyboard"]').click();
   await page.locator('#inventory-a [data-ball="normal"]').click();

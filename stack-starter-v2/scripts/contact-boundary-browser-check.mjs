@@ -44,10 +44,10 @@ try {
   await panel.locator('#contact-panel details summary').click();
   for (const fault of ['heartbeat', 'reset', 'disconnect', 'stale', 'gap']) {
     await panel.locator(`[data-fault="${fault}"]`).click(); await page.waitForFunction(() => !window.__flockDebug.host.getContext().contactEnabled, undefined, { timeout: 4000 });
-    await panel.locator('#contact-connect').click(); await ready();
+    await ready();
     console.log(`Recovered ${fault}`);
   }
-  record('heartbeat loss, board reset, unplug, stale burst and gap each require explicit reconnect');
+  record('heartbeat loss, board reset, unplug, stale burst and gap recover without a manual reconnect');
   await panel.locator('#contact-test').check(); await ready(); await panel.locator('[data-fault="bounce"]').click(); await page.waitForTimeout(500);
   assert.equal(await panel.locator('#contact-count').textContent(), 'Test taps: 1');
   await panel.locator('[data-fault="duplicate"]').click(); await panel.locator('[data-fault="overflow"]').click(); await page.waitForTimeout(100); assert.equal(await panel.locator('#contact-count').textContent(), 'Test taps: 1');

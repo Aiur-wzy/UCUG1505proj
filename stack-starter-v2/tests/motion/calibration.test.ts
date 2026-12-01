@@ -1,11 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { CalibrationSampler, makeProfile } from '../../src/motion/calibration';
+import { CalibrationSampler, makeDefaultProfile, makeProfile } from '../../src/motion/calibration';
 import { colorConfig, sampleHue, validateColors } from '../../src/motion/colors';
 import { mapPair } from '../../src/motion/mapping';
 import { pair } from './helpers';
 const config = colorConfig('red-green');
 const profile = makeProfile('A', 1, 'red-green', config, 0, .15, .65, 1);
 describe('calibration and vector mapping', () => {
+  it('maps 20/50/80 percent of the image height for a vertical pose to zero/half/full power for either player', () => {
+    for (const id of ['A', 'B'] as const) {
+      const preset = makeDefaultProfile(id, 'red-green', config);
+      for (const [ratio, power] of [[0.1, 0], [0.2, 0], [0.5, 0.5], [0.8, 1], [0.9, 1]]) {
+        const observation = mapPair(pair(ratio * Math.min(config.width, config.height) / config.width, 90), preset, 0);
+        expect(observation.power01).toBeCloseTo(power);
+        expect(observation.aimDeg).toBeCloseTo(0);
+      }
+    }
+  });
+  it('combines fractions of camera width and height, while aiming along the visible hand line', () => {
+    for (const [width, height] of [[320, 240], [240, 320], [320, 320], [640, 360]]) {
+      const preset = makeDefaultProfile('A', 'red-green', { ...config, width, height });
+      for (const [x, y, power] of [[.1, 0, 0], [.2, 0, 0], [.5, 0, .5], [.3, .4, .5], [-.48, .64, 1], [.9, 0, 1]]) {
+        const hands = { anchor: { x: .5 - x / 2, y: (.5 + y / 2) * height / width },
+          guide: { x: .5 + x / 2, y: (.5 - y / 2) * height / width } };
+        const result = mapPair(hands, preset, 0);
+        expect(result.power01).toBeCloseTo(power);
+        expect(result.aimDeg).toBeCloseTo(Math.atan2(x * width, y * height) * 180 / Math.PI);
+      }
+    }
+  });
   it('requires 1 second of continuous stable observations, rejects interruption and moving samples', () => {
     const sampler = new CalibrationSampler();
     for (let t = 0; t <= 1000; t += 50) sampler.add(pair(.2), t);

@@ -43,8 +43,11 @@ export class GameNotices {
     }
     const flow = flowPresentation(state);
     const title = c.scene === 'calibration' ? status : flow.title;
+    const selectDetail = state.mode === 'duel' && c.previewSource === 'motion'
+      ? c.activePlayerId === 'B' ? 'B enters the camera; A steps out. Point to a bird.' : 'A enters the camera; B steps out. Point to a bird.'
+      : 'Choose your next bird.';
     const caption = c.scene === 'calibration' ? detail
-      : c.phase === 'select' ? 'Choose your next bird.' : c.phase === 'adjust' ? 'Set your direction and power.'
+      : c.phase === 'select' ? selectDetail : c.phase === 'adjust' ? 'Set your direction and power.'
       : 'Scoring when all birds settle.';
     const icon = c.scene === 'calibration' ? '◎' : String(flow.step + 1).padStart(2,'0');
     const notice: Notice = { key: noticeKey, kind: 'phase', duration: 1600,

@@ -1,0 +1,11 @@
+{
+  "name": "flock-serialcontrol",
+  "productName": "Flock & Flick SerialControl",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.cjs",
+  "dependencies": {
+    "electron": "45.5.0",
+    "serialport": "13.0.0"
+  }
+}

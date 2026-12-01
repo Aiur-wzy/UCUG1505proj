@@ -1,1 +1,8 @@
 .contact-panel{background:#f2f3e8;border:1px solid #c9d3bf;border-radius:16px;padding:16px;margin:12px 0;color:#244a41}.contact-panel h2{margin:0 0 8px}.contact-panel label{display:block;margin:10px 0}.contact-panel select{max-width:100%;padding:8px}.contact-row,.player-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.contact-panel button{border:1px solid #9dae95;border-radius:8px;background:#fffdf5;color:#244a41;padding:10px;cursor:pointer}.contact-panel button:disabled{opacity:.45;cursor:default}.contact-panel progress{width:100%;height:12px}.contact-panel .contact-focused{background:#244a41;color:white;outline:3px solid #dba85e}.contact-panel #contact-touch{touch-action:none;background:#e8b46b;color:#17372f;font-weight:700}.contact-panel p{overflow-wrap:anywhere}.contact-panel [hidden]{display:none!important}.lobby-controls{max-width:760px;margin:20px auto}.contact-panel #contact-status{font-size:.85rem}.player-actions button{flex:1 1 120px}
+
+#contact-levels { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+#contact-levels > div { flex: 1 1 110px; background: #fffdf5; border: 1px solid #c9d3bf; border-radius: 8px; padding: 8px 12px; }
+#contact-levels dt { font-size: .8rem; }
+#contact-levels dt small { display: inline-block; margin-inline-start: .5em; color: #536458; }
+#contact-levels dd { margin: 4px 0 0; font-weight: 650; }
+#contact-levels [data-level="Pads touching"] { background: #e2efdf; border-color: #72956d; }

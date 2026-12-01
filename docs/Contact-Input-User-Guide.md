@@ -1,28 +1,19 @@
 # Contact input: setup and play
 
-This guide covers the implemented CC1 contact input. The original game rules, five maps and keyboard controls remain available. Use the local Windows installation, not a remote HTTPS page connected to an insecure local socket.
+Double-click `Start-Game.cmd` to open the game inside Flock & Flick SerialControl. The project desktop edition connects directly to the UNO over USB. For browser development use `Start-Game.cmd --web` at http://127.0.0.1:4173/.
 
 ## 准备与就绪
 
-从菜单选择瞄准方式后，主画面和控制台会同时显示瞄准来源、确认方式和下一步。选键鼠即可开始。选手套后启动摄像头或模拟色块，按中立、近距、远距的顺序校准。看到 3/3 后核对方向与力度，再保存校准。双人模式分别提示 A、B 的进度。
+选择「手套」并开始游戏。摄像头启动后 A、B 均可直接使用默认校准。默认将横向手距除以画面宽度、纵向手距除以画面高度，再用勾股定理合成。合成距离为 20%、50%、80% 时分别对应零、半、满力度。双手连线竖直时向正前方瞄准。若现场站位让玩家难以达到舒适力度，可在控制面板点「重新校准当前玩家」，请协助者记录中立、近距和远距，再确认保存。
 
-保存校准后，识别到双手连线即就绪，任意有效手距都可以选鸟和瞄准。短暂干扰时会持续匹配并将箭头保留最多约 0.2 秒；持续丢失时暂停瞄准，一旦重新识别就自动恢复。双步锁定后可将两手移出画面，在锁定后 5 秒内再次触碰并松开铜片发射。模拟输入可勾选「手套色块断裂与同色噪点」复测。铜片测试完毕后点击「结束触碰测试」。
+使用默认或个人校准时，识别到双手连线即就绪，任意有效手距都可以选鸟和瞄准。短暂干扰时会持续匹配并将箭头保留最多约 0.2 秒；持续丢失时暂停瞄准，一旦重新识别就自动恢复。双步锁定后可将两手移出画面，在锁定后 5 秒内再次触碰并松开铜片发射。
 
 ## Quick start without hardware
 
-1. Run `Start-Game.cmd` at the repository root and open `http://127.0.0.1:4173/`. Refresh an already open game after a new build.
-2. For a single screen, clear **Separate game and controls** in the menu. The player must be able to see the controls, whether combined or on a second display.
-3. In **Player controls**, choose **Virtual contact**, then **Connect virtual device**. Wait for **Contact ready**. This runs without the serial bridge, UNO or camera permission.
-4. Enable **Contact test only**, press **Tap** three times and check the counter. Disable test mode afterwards; allow the contact to rearm.
-5. Choose **Set up / use gloves** in player options. Choose **Start simulated gloves**. The noisy colored image is processed by the real local OpenCV Worker.
-6. Calibrate the three poses. In the synthetic controls, use angle 0 (one glove above the other) and distances 100 for neutral, 50 for close, and 180 for far. Select the corresponding player **Record ... pose** option: a 1.5-second countdown lets you release the contact and adopt the pose; sampling then needs one stable second. Check the direction/power readings and select **Direction and power correct: save calibration**. Leave aim inversion off for direct alignment with the preview line.
-7. Start a solo game. After calibration, the first detected hand vector enables glove input at any distance. Choose a bird, then vary **Aim angle** and **Hand distance** gradually. The rink arrow updates continuously.
-8. Use **Tap** to lock, separate for at least 100 ms and wait for the 350 ms lock guard, then tap again to launch. The Tap convenience button is a real 100 ms simulated contact, not a direct FIRE call.
-9. **Hold 3 s** runs a continuous contact timer. From aiming it pauses; from a locked shot it cancels the lock. In pause, choose **Use Direct confirmation** to try one short tap that locks and launches atomically.
-
-Mouse-clicking a player option also works. To navigate with contact alone, enable **Scan options automatically** and tap while the desired option is highlighted. Keep scanning enabled while tapping; disabling scanning restores glove pointing. A press freezes the highlighted target until release. Outside scanning, the glove midpoint points at on-screen options; bird pointing follows the actual cards beside the rink, even with detached controls.
-
-The **Touch / Hold** button supports pointer capture and focused Space down/up. Release outside still ends the touch; pointer cancellation or losing focus cancels it. **Cancel touch** abandons a simulated gesture. Dragging the colored blocks changes vision only and never clicks or fires.
+1. Run `Start-Game.cmd` for play. Developers can start the desktop game lab with `Start-Game.cmd --lab`.
+2. Choose an input method and start the game. The controls open in a second window. For keyboard play, select a bird with 1–4, aim, lock with Enter and launch with Space.
+3. To inspect the virtual contact connection in glove mode, open **Player controls → Virtual contact → Connect virtual device**. The contact indicator shows the current pad state. Keyboard confirmation remains available.
+4. Developers can run the desktop integration check to exercise the game with a simulated camera, colored blocks and virtual contact pulses. See [desktop interfaces and testing](Contact-Input-Implementation.md).
 
 ## Actions
 
@@ -50,16 +41,18 @@ The landing estimate is initially off. Toggle **Show landing preview** in contro
 
 1. Wire UNO **D2 → pad A** and **GND → pad B**. D2 uses `INPUT_PULLUP`; touching is LOW. An optional 1 kohm series resistor can sit in the D2 lead. Do not connect touching pads between 5V and GND. Use insulated joints and wrist strain relief.
 2. Open `firmware/copper-contact/copper-contact.ino` in Arduino IDE. Select **Arduino Uno**, identify its actual port, and upload. Close Serial Monitor/Plotter afterwards. Disconnect the game's real device first if uploading again.
-3. Run `Start-Contact-Bridge.cmd`. It reuses the existing external course tool; it does not install another bridge. Run `Start-Game.cmd` separately.
-4. Choose **Real Arduino (local bridge)** and **Connect local bridge**. Refresh ports, select the identified UNO, and **Open selected port**. The game uses 9600 baud. The first listed port is never opened automatically.
+3. Run `Start-Game.cmd`, choose gloves and start the game. In the control window choose **Real Arduino (desktop USB)** and **Connect desktop USB**. For browser-only play start `Start-Contact-Bridge.cmd` and `Start-Game.cmd --web` and choose **Real Arduino (local bridge)**.
+4. Select the identified UNO and **Open selected port**. The game uses 9600 baud. The player chooses the port explicitly.
 5. Wait for protocol readiness, then separate the copper pads for rearm. Perform three deliberate test taps before entering gameplay. Old Blink/sensor firmware is not CC1: a handshake timeout means you must check the sketch, port and exclusive serial access.
-6. Choose **Start camera**, permit camera access, and calibrate neutral/close/far using your actual comfortable hand positions. Record each pose with separated contacts. Copper contact and visible glove regions are separate sensors.
+6. Start with the default glove calibration. Divide the horizontal glove gap by frame width and the vertical gap by frame height. Combine the two fractions using the Pythagorean theorem. A combined distance of 20%, 50% or 80% gives 0%, 50% or 100% power. Tilt the hand axis away from vertical to aim. For a personal range, choose **Recalibrate active player** and have a helper record neutral/close/far.
 
-For duel, share one instrumented glove set. Each player calibrates once in the current camera session. Hand over between turns, check the active A/B indicator, separate the pads and bring both gloves into view before selecting. Profiles survive retry, map changes and the lobby, but not page reload or an explicit stopped/restarted camera. Changing color settings requires calibration again.
+单人使用 A 的手套，D2 接触控制操作，D3 仅监测。两路状态都显示在控制面板。双人共用一块 UNO，A 用 D2/GND，B 用 D3/GND，双方轮流进入同一摄像头。两路都会上报，当前玩家的铜片可以操作。
+
+Both modes display both contact states. Solo uses D2 for actions and monitors D3. Duel uses one UNO and one camera, with A on D2/GND and B on D3/GND. Only the active player enters the camera and controls the turn. Both players start with the default range and can save personal profiles for the session. A legacy single-channel sketch reports D3 as unavailable.
 
 ## Another developer's computer
 
-The game needs Node 24 and `npm ci` in `stack-starter-v2`. Virtual contact needs nothing else. The real bridge is **outside this Git repository**: obtain the already configured course `Arduino IDE/p5.serialserver-main` folder with its package/lock files, install its dependencies on that computer, and keep its existing launcher. Do not copy another machine's native `node_modules`.
+Install Node 24 on the second computer, then run `Start-Game.cmd` with internet available on first launch. The launcher installs both locked dependency sets locally, builds the game and opens the desktop app. The desktop connects directly to an enumerated UNO. The remaining bridge instructions apply to browser mode only. For real input in the browser, obtain the external course `Arduino IDE/p5.serialserver-main` directory and install its dependencies on that computer.
 
 Defaults resolve relative to the repository: `../../Arduino IDE/p5.serialserver-main`. To use another location, set environment variable `FLOCK_SERIAL_BRIDGE`. The bridge uses the system Node executable under Program Files on Windows; override with `FLOCK_BRIDGE_NODE` if necessary. Its Node must be 20 or newer. The game keeps its separate Node 24 runtime.
 
@@ -78,12 +71,13 @@ Only one game owner should use the bridge. Close legacy p5 lab pages and Serial 
 
 ## Recovery and diagnostics
 
-- **No bridge**: start the configured server, then reconnect; or choose Virtual contact.
-- **No CC1 response**: check firmware, actual COM selection, 9600 baud, USB data cable, Serial Monitor and other clients. Retry is explicit; commands are not replayed.
-- **Heartbeat lost / reset / sequence gap**: pending touches and dependent locks are cleared. Reconnect, separate contacts and rearm; no automatic shot.
+- **No bridge**: start the configured server. A requested connection retries automatically; the desktop edition uses direct USB.
+- **No CC1 response**: check firmware, actual COM selection, 9600 baud, USB data cable, Serial Monitor and other clients. The game retries the handshake on the open port. Choose Disconnect before selecting a different port.
+- **Heartbeat lost / reset / sequence gap**: the game discards the pending touch and resynchronizes automatically. Separate the pads and wait for Contact ready. A physical disconnect triggers retries of the previously selected port. Choose Disconnect to stop retrying.
 - **Tracking lost while aiming**: brief interference holds the last aim for up to 0.2 seconds while tracking continues. After a longer loss, new locks and direct throws wait for the hands. The first valid hand vector restores aiming automatically, even with hands apart. Once locked in two-step mode, the shot uses its saved aim and power. The player can take both hands out of view and tap again within the five-second lock window. Long-hold back/pause and deliberate keyboard fallback remain available.
-- **Page hidden**: reconnect contact after returning, rather than replaying buffered events.
+- **最近一次连接异常** 显示上一条异常的时间和原因。当前显示「触碰已就绪」时即可继续。如果之前连通过的板子连续 20 秒不回答握手，游戏会自动重新打开同一个端口。若拔插后端口号改变，请点「断开连接」，重新连接并选择新端口。
+- **Game minimized**: the COM port stays open. On return, separate the copper pads and wait for the fresh device state. The game discards touches made while it was hidden.
 - **Virtual fault tests**: sequence gap, duplicate, old timestamp, heartbeat stop, board reset, unplug, oversized line, and a firmware-debounce bounce model. The bounce model is not an electrical measurement. Use test-only mode before fault experiments.
 - A disconnected glove wire can look exactly like an open switch. Heartbeats prove board communication, not pad continuity. Check the contact-test counter every session.
 
-Physical acceptance still requires real gloves/UNO: 100 deliberate cycles, duplicate/miss counts, actual snapping versus slower taps, lighting and cable movement, median/P95 latency, two-player handover, and two novice user trials. Software simulation does not establish those results.
+Physical acceptance still requires real gloves/UNO: 100 deliberate cycles, duplicate/miss counts, actual snapping versus slower taps, lighting and cable movement, median/P95 latency, two-player turn changes with both glove pairs, and two novice user trials. Software simulation does not establish those results.

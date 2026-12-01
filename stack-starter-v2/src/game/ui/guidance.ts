@@ -16,11 +16,12 @@ export function playerGuidance(state: GameState, gloves: GlovePreparation | unde
   const confirmation = contact.requested ? contact.virtual ? 'Virtual contact' : 'Copper contact' : 'Keyboard confirmation';
   const mode = [motion ? 'Glove aiming' : 'Keyboard & mouse', motion && device, confirmation].filter(Boolean).join(' · ');
   const saved = gloves?.saved.includes(player);
-  const profile = motion ? saved ? 'Calibration saved' : 'Awaiting calibration' : 'No calibration needed';
+  const preset = gloves?.defaultsInUse?.includes(player);
+  const profile = motion ? saved ? 'Calibration saved' : preset ? 'Using default calibration.' : 'Awaiting calibration' : 'No calibration needed';
   const show = (status: string, next: string) => ({ mode, status, next });
   const flow = flowPresentation(state);
   const contactBlocked = contact.requested && !contact.ready;
-  const deviceHint = contact.setupTarget === '#contact-open' ? 'Open selected port' : !contact.active && contact.status === 'Disconnected.' ? contact.virtual ? 'Connect virtual device' : 'Connect local bridge' : contact.status;
+  const deviceHint = contact.setupTarget === '#contact-open' ? 'Open selected port' : !contact.active && contact.status === 'Disconnected.' ? contact.virtual ? 'Connect virtual device' : window.flockSerial ? 'Connect desktop USB' : 'Connect local bridge' : contact.status;
   if (state.paused || c.scene === 'result' || c.phase === 'resolving') return show(flow.title, flow.detail);
   if (c.scene === 'calibration') {
     if (!calibration) return show('Glove setup', device ? 'Starting local tracking…' : 'Choose camera or simulation');
@@ -29,7 +30,7 @@ export function playerGuidance(state: GameState, gloves: GlovePreparation | unde
       calibration.step === 'save' ? 'Direction and power correct: save calibration' : stages[calibration.stage]);
   }
   if (c.scene === 'menu') {
-    const complete = saved && (!duel || gloves?.saved.includes('B'));
+    const complete = (saved || preset) && (!duel || gloves?.saved.includes('B') || gloves?.defaultsInUse?.includes('B'));
     const plan = motion && !complete ? 'Set up / use gloves' : 'Start a flight';
     return show(contact.testing ? 'Contact test only (no game actions)' : contactBlocked ? 'Waiting for contact' : motion && !complete ? 'Awaiting calibration' : profile + ' · Ready', contact.testing ? 'Finish testing' : contactBlocked ? deviceHint : plan);
   }
@@ -40,7 +41,7 @@ export function playerGuidance(state: GameState, gloves: GlovePreparation | unde
   if (motion && !c.motionEnabled && c.phase !== 'armed') {
     const why = state.feedback?.reason ?? '';
     return show(status + ' · Waiting for tracking', trackHints[why] ??
-      (saved ? 'Keep both gloves visible to resume aiming.' : 'Start / recalibrate gloves'));
+      (saved || preset ? 'Keep both gloves visible to resume aiming.' : 'Start / recalibrate gloves'));
   }
   if (contactBlocked) return show(readyStatus + ' · Waiting for contact', deviceHint);
   if (contact.pending && ['adjust', 'armed'].includes(c.phase)) {

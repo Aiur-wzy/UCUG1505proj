@@ -16,8 +16,17 @@ export function mapPair(pair: HandPair, profile: CalibrationProfile, atMs: numbe
   const span = profile.dFar - profile.dClose;
   if (!(span >= defaults.calibration.minimumSpanWidthRatio)) throw new Error('Invalid calibration distance span');
   const r = clamp((distance(pair.anchor, pair.guide) - profile.dClose) / span);
+  const powerStart = defaults.gesture.powerStartR;
+  let power01 = clamp((r - powerStart) / (1 - powerStart));
+  if (profile.framePowerRange) {
+    const { close, far } = profile.framePowerRange;
+    // Tracking uses image widths for both axes. Convert the vertical gap to image heights.
+    const widthFraction = pair.guide.x - pair.anchor.x;
+    const heightFraction = (pair.guide.y - pair.anchor.y) * profile.config.width / profile.config.height;
+    power01 = clamp((Math.hypot(widthFraction, heightFraction) - close) / (far - close));
+  }
   return { pair, atMs, r, rearmed: false,
     midpoint: { x: (pair.anchor.x + pair.guide.x) / 2, y: (pair.anchor.y + pair.guide.y) / 2 },
     aimDeg: clamp(profile.sign * pairAimDeg(pair), limits.aimMinDeg, limits.aimMaxDeg),
-    power01: clamp((r - defaults.gesture.powerStartR) / (1 - defaults.gesture.powerStartR)) };
+    power01 };
 }

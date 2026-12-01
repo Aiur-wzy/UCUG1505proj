@@ -100,7 +100,8 @@ export class CalibrationPanel {
       if (recorded.includes(b.dataset.capture as CalibrationStep)) b.dataset.done = 'true'; else delete b.dataset.done;
     });
     this.canSave();
-    this.progress(0, 'Record neutral, close and far poses in order.');
+    this.progress(0, players.length === 1 ? 'Record neutral, close and far poses in order.'
+      : player === 'A' ? 'Only A enters the camera wearing their own gloves. B waits outside.' : 'Only B enters the camera wearing their own gloves. A waits outside.');
   }
   completedStep(step: CalibrationStep): void { this.get(`[data-capture="${step}"]`).dataset.done = 'true'; this.canSave(); }
   startStep(step: CalibrationStep): void { delete this.get(`[data-capture="${step}"]`).dataset.done; this.canSave(); }

@@ -1,3 +1,6 @@
+import { ballDefinitions } from '../config/ballDefinitions';
+import { birdSvg } from './art';
+
 /** Keep match information beside the rink; all original controls retain their listeners. */
 export function arrangeStage(root: HTMLElement): void {
   const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
@@ -26,7 +29,7 @@ export function arrangeStage(root: HTMLElement): void {
   const selection = document.createElement('div'); selection.className = 'camera-and-birds';
   selection.innerHTML = `<section id="rink-camera" class="rink-camera" aria-label="Live glove camera" hidden>
     <header><span class="live-dot" aria-hidden="true"></span><strong>Glove camera</strong><span id="rink-camera-source"></span></header>
-    <div class="rink-camera-view"><div class="camera-selection-band" aria-hidden="true"><span data-bird-zone="normal">1</span><span data-bird-zone="repel">2</span><span data-bird-zone="attract">3</span><span data-bird-zone="sticky">4</span></div><canvas id="rink-camera-image" width="640" height="480" aria-label="Mirrored camera with glove tracking"></canvas><div id="rink-camera-placeholder"><span aria-hidden="true">◎</span><strong>Waiting for camera</strong><p>Start the camera in controls to see your gloves here.</p><button class="secondary compact" data-action="open-controls">↗ Controls</button></div></div>
+    <div class="rink-camera-view"><div class="camera-selection-band" aria-hidden="true">${ballDefinitions.map(bird => `<span data-bird-zone="${bird.id}">${birdSvg('#' + bird.color.toString(16))}</span>`).join('')}</div><canvas id="rink-camera-image" width="640" height="480" aria-label="Mirrored camera with glove tracking"></canvas><div id="glove-cursor" aria-hidden="true" hidden><i></i></div><div id="rink-camera-placeholder"><span aria-hidden="true">◎</span><strong>Waiting for camera</strong><p>Start the camera in controls to see your gloves here.</p><button class="secondary compact" data-action="open-controls">↗ Controls</button></div></div>
     <footer><span id="rink-camera-status">Waiting for camera</span><span aria-hidden="true">↔</span></footer>
   </section>`;
   selection.prepend(choices);

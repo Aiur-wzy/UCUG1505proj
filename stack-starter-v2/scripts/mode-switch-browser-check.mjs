@@ -60,7 +60,8 @@ try {
       await page.waitForFunction(()=>window.__flockDebug.host.getContext().previewSource==='keyboard' && window.__flockDebug.host.getContext().scene==='play');
       const previousRequests=await page.evaluate(()=>window.mediaCalls);
       await (i%2===0 ? panel : page).locator('[data-input-source="motion"]').click();
-      await page.waitForFunction(n=>window.mediaCalls>n,previousRequests);
+      await page.waitForFunction(()=>window.__flockDebug.host.getContext().scene==='play' && window.__flockDebug.motion.controller?.isRunning());
+      assert.equal(await page.evaluate(()=>window.mediaCalls),previousRequests);
       await page.locator('#rink-camera[data-live="true"]').waitFor();
       assert.ok(await page.evaluate(()=>window.testTracks.filter(t=>t.readyState==='live').length<=1));
       assert.equal(await panel.locator('[data-input-source="motion"]').getAttribute('aria-pressed'),'true');
@@ -77,6 +78,10 @@ try {
     await page.locator('[data-mode="solo"]').click();await page.locator('#start-game').click();
   }
   checks.push('Repeated keyboard/glove and solo/duel switching remains playable in Chinese and English without extra live camera tracks');
+  await page.locator('[data-input-source="motion"]').click();
+  await panel.locator('[data-action=recalibrate]').click();
+  await panel.locator('[data-role=calibration]').waitFor();
+  await panel.locator('[data-input-source="keyboard"]').click();
   await page.evaluate(()=>{window.holdMedia=true;});
   await page.locator('[data-input-source="motion"]').click();
   await page.waitForFunction(()=>window.releaseMedia.length===1);

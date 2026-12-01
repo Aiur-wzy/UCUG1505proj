@@ -32,7 +32,7 @@ try {
   assert.deepEqual(await page.locator('#duel-map option').allTextContents(),['First Light','Ramparts of Thorns','Rivals in the Narrows','Fortune on Every Wind','When Smiles Bloom'].map((name,i)=>`0${i+1} · ${name}`));
   await page.reload(); await page.locator('#start-game:not([disabled])').waitFor(); assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   await switchLanguage(page, 'zh-CN'); const popup = page.waitForEvent('popup'); await page.locator('#start-game').click(); panel = await popup; await panel.waitForLoadState();
-  await page.locator('#inventory [data-ball="normal"]').click(); await page.locator('#game canvas').focus(); await page.keyboard.press('Enter');
+  await page.locator('#inventory [data-ball="sticky"]').click(); await page.locator('#game canvas').focus(); await page.keyboard.press('Enter');
   const locked = await state(); await switchLanguage(page, 'en'); assert.deepEqual(await state(), locked); await switchLanguage(page, 'zh-CN'); assert.deepEqual(await state(), locked);
   record('saved preference survives reload; live language switching preserves the exact locked game state');
   await page.locator('#open-controls').click(); await panel.setViewportSize({ width: 500, height: 1000 });
@@ -58,7 +58,28 @@ try {
   await panel.locator('#contact-mode').selectOption('direct'); await switchLanguage(panel, 'en'); await switchLanguage(panel, 'zh-CN');
   assert.equal(await panel.locator('#contact-mode').inputValue(), 'direct'); assert.equal((await state()).context.contactEnabled, true);
   record('glove-mode device settings retain their connection and confirmation mode across language changes');
-  await page.locator('#inventory [data-ball="repel"]').click();
+  const pointTo = async (x, y, bird) => {
+    await setGloves(page, { midpointX: x, midpointY: y, distance: 60, angle: 85 });
+    await page.waitForFunction(id => window.__flockDebug.host.getSnapshot().feedback?.focusedBallId === id, bird);
+    if (bird) {
+      assert.ok(await page.locator(`[data-bird-zone="${bird}"].glove-focused`).isVisible());
+      assert.ok(await page.locator(`#inventory [data-ball="${bird}"].glove-focused`).isVisible());
+      assert.ok(await page.locator('#glove-cursor').isVisible());
+    }
+  };
+  await pointTo(40, 38, 'normal');
+  await pointTo(200, 38, 'attract');
+  assert.match(await page.locator('#inventory [data-bird="attract"] .bird-confirm-hint').innerText(), /轻碰铜片选中/);
+  await page.locator('#turn-announcement').waitFor({state:'hidden'});
+  await page.screenshot({path:`${out}/glove-bird-selection.png`});
+  await pointTo(200, 150, null);
+  await contactPulse(page); await page.waitForTimeout(180);
+  assert.equal((await state()).context.phase, 'select');
+  await pointTo(200, 38, 'attract'); await contactPulse(page);
+  await page.waitForFunction(() => window.__flockDebug.host.getContext().selectedBallId === 'attract');
+  assert.equal(await page.locator('#glove-cursor').isVisible(), false);
+  record('Glove midpoint highlights birds one and three; copper outside selects nothing and the next tap selects the third bird');
+  await setGloves(page, { midpointX: 160, midpointY: 125, distance: 180, angle: 0 });
   await setGloves(page, { fragmented: true });
   await page.waitForFunction(() => window.__flockDebug.host.getContext().previewShot?.power01 > .5);
   await setGloves(page, { distance: Number('120') });

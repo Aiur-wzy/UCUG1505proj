@@ -100,6 +100,8 @@ export interface InteractionFeedback {
   /** [0,1], display only; never authorizes a shot. */
   holdProgress01: number;
   focusedBallId: string | null;
+  /** Midpoint in the mirrored camera, normalized by frame width and height. */
+  selectionPoint?: { x: number; y: number };
 }
 export interface CalibrationResult {
   playerId: PlayerId;
@@ -125,6 +127,7 @@ export interface MotionHost {
 export interface GlovePreparation {
   source: 'camera' | 'simulation' | null;
   saved: PlayerId[];
+  defaultsInUse?: PlayerId[];
   calibration: { player: PlayerId; step: 'neutral' | 'close' | 'far' | 'save'; stage: 'record' | 'countdown' | 'sampling' | 'interrupted' } | null;
 }
 export interface MotionController {

@@ -212,9 +212,17 @@
 #play-screen.has-glove-camera[data-game-mode=duel] .camera-and-birds .bird-selection:not(.active-team) { display: none; }
 #play-screen.has-glove-camera[data-game-mode=duel] .camera-and-birds .bird-selection.active-team::before { content: attr(data-owner); display: block; font: 600 18px Georgia,serif; color: #58755e; margin: 0 0 8px 4px; }
 .rink-camera-view { overflow: hidden; }
+#play-screen.has-glove-camera .camera-and-birds .bird-choice:has(.glove-focused) .bird-tooltip { top: auto; bottom: calc(100% + 8px); }
+#play-screen.has-glove-camera .camera-and-birds .bird-choice:has(.glove-focused) .bird-tooltip::before { top: auto; bottom: -7px; transform: rotate(225deg); }
+.bird-confirm-hint:not([hidden]) { display: block; margin-top: 4px; }
 .camera-selection-band { display: none; position: absolute; z-index: 1; inset: 0 0 auto; height: 28%; grid-template-columns: repeat(4,1fr); pointer-events: none; border-bottom: 1px dashed #e7f3db66; }
 .rink-camera[data-live=true][data-selecting=true] .camera-selection-band { display: grid; }
 .camera-selection-band span { border-right: 1px dashed #f4fff455; padding: 6px 8px; font: 12px Georgia,serif; color: #fafff5cc; background: #e0f0dc08; text-shadow: 0 1px 3px #142e24; }
+.camera-selection-band .bird-icon { width: clamp(17px, 2.3vw, 32px); height: auto; display: block; }
+#glove-cursor { position: absolute; z-index: 2; pointer-events: none; width: 24px; height: 24px; transform: translate(-50%, -50%); display: grid; place-items: center; }
+#glove-cursor::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#ffe68a var(--dwell, 0deg), transparent 0deg); mask: radial-gradient(circle, transparent 47%, black 49%); }
+#glove-cursor i { width: 11px; height: 11px; box-sizing: border-box; border: 2px solid #193933; border-radius: 50%; background: #fff4a4; box-shadow: 0 0 0 1px white; }
+#glove-cursor[hidden], .rink-camera:not([data-live=true]) #glove-cursor { display: none; }
 .camera-selection-band span:last-child { border-right: 0; }
 .camera-selection-band .glove-focused { background: #c5e6af33; box-shadow: inset 0 -3px #b1dda5; }
 @media (max-width: 1100px) { #play-screen { --camera-width: clamp(220px, 30vw, 360px); } }

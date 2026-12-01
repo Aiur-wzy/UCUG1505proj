@@ -94,9 +94,8 @@ export function bootstrap(debug = false): () => void {
       host = new InputHost({ cameraMount: $('#camera-mount'), physics: scene.world, getBirdSelectionTargets: () => [...birdsA.targets(), ...birds.targets()] });
       input = new KeyboardInput(host, game.canvas, notice); motion = new MotionBridge(host, notice);
       $('#control-notice').before($('#camera-panel'));
-      contact = new ContactSession(host, deck, playerActions, playerBack);
+      contact = new ContactSession(host, deck, playerActions, playerBack, () => motion.preparation()?.calibration?.player);
       $('#control-session').after(contact.root);
-      host.point = (x, y, at) => contact.point(x, y, at);
       scene.events.on('settled', (session: string, shot: string, balls: BallSnapshot[]) => host.completeShot(session, shot, balls));
       scene.events.on('diagnostic', (message: string) => host.diagnostic(message));
       scene.bindTick(() => host.tick()); host.subscribe(render);
@@ -137,11 +136,12 @@ export function bootstrap(debug = false): () => void {
     const usesGloves = (lobby ? $<HTMLSelectElement>('#input-select').value : c.previewSource) === 'motion';
     deck.dataset.input = usesGloves ? 'motion' : 'keyboard';
     const savedPlayers = (preparation?.saved ?? []).filter(player => state.mode === 'duel' || player === 'A');
-    $('#calibration-complete').hidden = !savedPlayers.length;
+    const defaultPlayers = (preparation?.defaultsInUse ?? []).filter(player => state.mode === 'duel' || player === 'A');
+    $('#calibration-complete').hidden = !savedPlayers.length && !defaultPlayers.length;
     for (const player of ['A', 'B'] as const) {
       const status = $(`[data-calibrated-player="${player}"]`);
-      status.hidden = !savedPlayers.includes(player);
-      writeGuide(status, `Player ${player} has completed calibration.`);
+      status.hidden = !savedPlayers.includes(player) && !defaultPlayers.includes(player);
+      writeGuide(status, defaultPlayers.includes(player) ? `Player ${player} is using default calibration.` : `Player ${player} has completed calibration.`);
     }
     sourceButtons.forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.inputSource === (usesGloves ? 'motion' : 'keyboard')));

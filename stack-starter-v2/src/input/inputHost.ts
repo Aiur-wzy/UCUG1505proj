@@ -57,11 +57,11 @@ export class InputHost implements MotionHost {
   point?: (x: number, y: number, atMs: number) => void;
   requestCalibration?: () => void;
   contactSelection = (): boolean => !!this.state.context.contactEnabled;
-  setContactReady(ready: boolean): void {
+  setContactReady(ready: boolean, preserveLock = false): void {
     if (!!this.state.context.contactEnabled === ready) return;
     this.state.context.contactEnabled = ready;
     this.clearContactCandidate();
-    if (!ready && this.state.context.phase === 'armed') { this.state.context.phase = 'adjust'; this.state.context.lockedShot = null; }
+    if (!ready && !preserveLock && this.state.context.phase === 'armed') { this.state.context.phase = 'adjust'; this.state.context.lockedShot = null; }
     this.publish();
   }
   captureContact(id: string, before = this.now()): boolean {

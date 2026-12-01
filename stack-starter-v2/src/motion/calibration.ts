@@ -24,6 +24,15 @@ export class CalibrationSampler {
     return { angle: wrapDeg(first.angle + angles.reduce((a, b) => a + b, 0) / angles.length), distance: distances.reduce((a, b) => a + b, 0) / distances.length };
   }
 }
+export function makeDefaultProfile(playerId: PlayerId, mode: GloveMode, config: VisionConfig): CalibrationProfile {
+  // Close-hand selection keeps its direction-independent distance thresholds.
+  const shortSide = Math.min(config.width, config.height) / config.width;
+  const { defaultCloseRatio: close, defaultFarRatio: far } = defaults.calibration;
+  return {
+    ...makeProfile(playerId, 0, mode, config, 0, shortSide * close, shortSide * far, 1),
+    framePowerRange: { close, far },
+  };
+}
 export function makeProfile(playerId: PlayerId, version: number, mode: GloveMode, config: VisionConfig,
   theta0Deg: number, dClose: number, dFar: number, sign: 1 | -1): CalibrationProfile {
   if (![theta0Deg, dClose, dFar].every(Number.isFinite)) throw new Error('Calibration data is incomplete');

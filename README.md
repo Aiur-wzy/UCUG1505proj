@@ -2,25 +2,27 @@
 
 A local bird-curling game for UCUG1505 Creative Coding and Interactive Art. Play five solo levels or take turns in a two-player duel using keyboard, mouse or calibrated colored gloves.
 
-现场为单人体验。使用手套时，建议一位协助者操作键鼠，帮助玩家记录校准姿势。保存校准后，识别到双手连线即可瞄准。[中文 PDF](docs/Flock-and-Flick-单人游玩指南.pdf) · [中文 Word](docs/Flock-and-Flick-单人游玩指南.docx)
+现场为单人体验。手套使用默认校准即可开始。需要个人校准时，建议一位协助者操作键鼠记录姿势。识别到双手连线即可瞄准。[中文 PDF](docs/Flock-and-Flick-单人游玩指南.pdf) · [中文 Word](docs/Flock-and-Flick-单人游玩指南.docx)
 
-The station is set up for one player. For glove play, ask a helper to use the keyboard and mouse, record the player’s calibration poses. Once calibrated, the first visible hand vector enables aiming. [English PDF](docs/Flock-and-Flick-Solo-Player-Guide-EN.pdf) · [English Word](docs/Flock-and-Flick-Solo-Player-Guide-EN.docx)
+The station is set up for one player. Glove play starts with default calibration. For a personal fit, a helper can record poses with the mouse. On either profile, the first visible hand vector enables aiming. [English PDF](docs/Flock-and-Flick-Solo-Player-Guide-EN.pdf) · [English Word](docs/Flock-and-Flick-Solo-Player-Guide-EN.docx)
 
 ## 中文 / English
 
-游戏支持简体中文和英文。在主窗口顶部或控制台标题旁选择 **中文 / English**，两处会同步切换。首次启动跟随浏览器语言，之后记住你的选择；切换不会重开游戏、重置投掷或清除设备连接与校准。源码更新后重新运行 `Start-Game.cmd` 并刷新页面即可。
+**Windows 桌面入口**　双击 `Start-Game.cmd`，游戏会在项目专用的 Flock & Flick SerialControl 中打开。选「手套」并开始游戏，在独立控制面板点「连接桌面 USB」，选择 UNO 的实际 COM 口，再点「打开所选串口」。单人和双人都显示 D2/D3；单人仅 D2 操作，双人按回合启用对应玩家。上传固件后请关闭 Arduino 串口监视器。桌面模式直接访问 USB。开发用 `Start-Game.cmd --lab`，浏览器兼容入口用 `Start-Game.cmd --web`。
+
+游戏支持简体中文和英文。在主窗口顶部或控制台标题旁选择 **中文 / English**，两处会同步切换。首次启动跟随系统或浏览器语言，之后记住你的选择。更新源码后，关闭游戏并重新运行 `Start-Game.cmd`。
 
 Use the language selector in the main header or control panel to switch between Simplified Chinese and English. The choice is saved locally and synchronized with detached controls, without resetting gameplay or devices. See [bilingual requirements and maintenance](docs/Bilingual-UI.md).
 
 ## Copper contact input
 
-The game now supports an UNO R3 copper-pad contact through the existing local p5.serialserver, plus a fully virtual contact device. Choose Two-step lock/launch or Direct launch; continuous 3-second contact cancels or pauses. Keyboard controls remain available. Camera calibration persists across rounds and menus, with player-controlled navigation and guided calibration.
+The desktop app opens the UNO R3 over native USB serial. The browser edition uses the course p5.serialserver. Both support the virtual contact device, two-step or direct launch, and a continuous three-second hold to cancel or pause.
 
-Start with [Contact setup and play](docs/Contact-Input-User-Guide.md). Developers/agents should read [implementation and contract 1.2](docs/Contact-Input-Implementation.md) and [validation evidence](tasks/records/Contact-input-20261122.md). For real input run `Start-Contact-Bridge.cmd` as well as `Start-Game.cmd`; virtual input needs no board or bridge. The external bridge is not included in a clone of this repository.
+Start with [Contact setup and play](docs/Contact-Input-User-Guide.md). See [implementation and interfaces](docs/Contact-Input-Implementation.md) for the desktop and browser paths. For real USB in browser mode only, also run `Start-Contact-Bridge.cmd`.
 
 ## Play
 
-On Windows, double-click `Start-Game.cmd` at the repository root, then open http://127.0.0.1:4173/. The launcher builds the current source. This machine has a private Node 24 runtime in `.local/node24`; other machines need Node 24 installed.
+On Windows, double-click `Start-Game.cmd` to build and launch the desktop game. Choose Gloves, start the game, then select **Connect desktop USB → UNO port → Open selected port** in Player controls. Other machines need Node 24 and internet for the first dependency installation. Use `Start-Game.cmd --lab` for the desktop development lab or `Start-Game.cmd --web` for the browser at http://127.0.0.1:4173/.
 
 Controls always open in an independent window on desktop and mobile. The main game screen keeps the entire portrait rink and all bird choices. In keyboard mode, solo choices form one compact vertical column beside the right edge of the rink: **Sunny, Puff, Orbit, Peach**, matching keys **1–4** from top to bottom. Each icon has a lower-right **2× / 1× / 0×** badge showing remaining inventory. In duel, A has its own column on the left and B on the right, with separate counts and only the active side enabled. Counts update immediately on a successful launch and restore on retry. Hover with the mouse, focus with the keyboard, or move the glove midpoint onto a bird to reveal its ability bubble. Duel bubbles open toward available space.
 
@@ -32,7 +34,7 @@ Use **Fullscreen** for a larger game display. The rink is fitted to the availabl
 
 The desktop game puts navigation, scores and actions in a left sidebar. The complete rink uses the available height and a 2-3x render buffer adapted to the display; physics and aiming keep the same world coordinates. Fullscreen uses the full viewport width even with detached controls. Repel and Attract birds have no permanent outer rings. Their radial effect appears only while the skill is active. Sticky birds have no permanent red dots outside the body.
 
-In glove mode, four birds form a horizontal row directly above a larger tracked camera, with matching widths. In duel the row shows the active team's inventory. Raise the hand midpoint into the top band of the mirrored camera and move left/right: the corresponding bird highlights and shows its ability immediately. Leaving the band hides it. Close-pose dwell or copper contact confirms selection. Both windows share the same stream, including when the control window is closed and reopened.
+In glove mode, four birds form a horizontal row directly above a larger tracked camera, with matching widths. In duel the row shows the active team's inventory. Raise the hand midpoint into the top band of the mirrored camera and move left/right: the corresponding bird highlights and shows its ability immediately. A bright midpoint cursor points into four illustrated zones matching the bird row. Leaving the band clears the target. With copper connected, tap while the same available bird is highlighted. Without copper, bring the gloves close and hold the cursor over a bird until its 600 ms progress ring fills. Both windows share the same stream, including when the control window is closed and reopened.
 
 Phase transitions appear in the center for 1.6 seconds, at most once per turn, even after pause/resume, unlocking or cancelling a selection. Launching clears the preceding phase notice and does not display a glide notice. Each settled shot shows its net change (`+4`, `−2` or “No score change” / “分数不变”) in a centered card for 2.4 seconds, then disappears. Duel feedback identifies the shooter and both team changes. Final-shot feedback finishes before the result screen appears. No permanent phase or score-change card remains beside the rink.
 
@@ -89,6 +91,8 @@ Switch solo levels directly by clicking a name in the row above the score. On na
 - Normal play shows only the direction arrow, whose length increases with power and freezes when the shot is locked. Use **Show landing preview** in either mode’s control panel to reveal an estimated path and landing marker. It includes walls and banks, ends at first bird contact, and excludes later bird movement and special effects. The toggle works in detached controls and preserves the locked shot.
 
 ## Glove input
+
+Solo uses A’s pair (D2/GND). Duel uses two glove pairs, one UNO R3 and one camera: A uses D2/GND, B uses D3/GND. Both players start with the default range; each may customize it. On a turn change the outgoing player steps out and the active player enters. Both pairs use the configured tracking colours. Upload the dual-channel sketch for duel.
 
 Choose **Colored gloves** on the menu, then click **Start a flight** to enter the game and open its independent control window/camera. Menu choices alone do not start play or calibration. During play, **Gloves** in either window starts the camera immediately, with **Two green gloves** selected by default. Use the Three-pose calibration section to record neutral, close and far poses. Solo is locked to Player A; duel lets you choose A or B without changing the game turn. Switching keeps completed pose samples for each player. Saved players are listed at the bottom of the device connection section. The sidebar’s **Mouse & keys** button also exits calibration and restores keyboard play. Browser camera permission is still required. The development simulation uses the same local OpenCV pipeline and requests no camera permission.
 

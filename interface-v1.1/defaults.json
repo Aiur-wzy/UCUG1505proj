@@ -1242,6 +1242,8 @@
     "maskPreviewMaxHz": 5
   },
   "calibration": {
+    "defaultCloseRatio": 0.2,
+    "defaultFarRatio": 0.8,
     "sampleMs": 1000,
     "minimumCloseDistanceWidthRatio": 0.08,
     "minimumSpanWidthRatio": 0.12,
