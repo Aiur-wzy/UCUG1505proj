@@ -58,8 +58,32 @@ try {
   await panel.locator('#contact-mode').selectOption('direct'); await switchLanguage(panel, 'en'); await switchLanguage(panel, 'zh-CN');
   assert.equal(await panel.locator('#contact-mode').inputValue(), 'direct'); assert.equal((await state()).context.contactEnabled, true);
   record('glove-mode device settings retain their connection and confirmation mode across language changes');
+  for (const [angle, distance] of [[90,24],[0,32]]) {
+    await setGloves(page, { angle, distance, noise:0 });
+    await page.waitForTimeout(550);
+    assert.equal((await state()).feedback?.validPair, true, 'Two gloves separated by four pixels, angle ' + angle);
+  }
+  await setGloves(page, { hideGuide:true, hideAnchor:true });
+  await page.waitForTimeout(950);
+  await setGloves(page, { hideGuide:false, hideAnchor:false, noise:.35, brightness:.38, distance:100, angle:0, distractor:true });
+  await page.waitForFunction(() => {
+    const d = window.__flockDebug.motion.controller.diagnostics;
+    return d.frame?.candidates.anchor.length === 3 && d.observation && Math.abs(d.observation.pair.anchor.x - d.observation.pair.guide.x) < .025;
+  }, undefined, { timeout: 5000 });
+  record('Reacquires the vertical pair from dim pixels with a larger third patch and no recent history');
+  await setGloves(page, { brightness:1, distractor:false });
+  await page.waitForTimeout(400);
+  await setGloves(page, { distractor:true });
+  for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(70);
+    assert.equal((await state()).feedback?.validPair, true);
+    assert.equal(await page.locator('#glove-cursor').isVisible(), false);
+  }
+  await setGloves(page, { distractor:false });
+  record('Two green gloves stay active with a third large green patch');
+  record('Close green gloves remain separate across four-pixel horizontal and vertical gaps');
   const pointTo = async (x, y, bird) => {
-    await setGloves(page, { midpointX: x, midpointY: y, distance: 60, angle: 85 });
+    await setGloves(page, { midpointX: x, midpointY: y, distance: 0, angle: 0, hideGuide: true });
     await page.waitForFunction(id => window.__flockDebug.host.getSnapshot().feedback?.focusedBallId === id, bird);
     if (bird) {
       assert.ok(await page.locator(`[data-bird-zone="${bird}"].glove-focused`).isVisible());
@@ -67,6 +91,10 @@ try {
       assert.ok(await page.locator('#glove-cursor').isVisible());
     }
   };
+  await setGloves(page, { midpointX: 120, midpointY: 38, angle: 90, distance: 60 });
+  await page.waitForTimeout(750);
+  await contactPulse(page); await page.waitForTimeout(180);
+  assert.equal((await state()).context.phase, 'select');
   await pointTo(40, 38, 'normal');
   await pointTo(200, 38, 'attract');
   assert.match(await page.locator('#inventory [data-bird="attract"] .bird-confirm-hint').innerText(), /轻碰铜片选中/);
@@ -75,11 +103,22 @@ try {
   await pointTo(200, 150, null);
   await contactPulse(page); await page.waitForTimeout(180);
   assert.equal((await state()).context.phase, 'select');
-  await pointTo(200, 38, 'attract'); await contactPulse(page);
+  await pointTo(200, 38, 'attract');
+  await page.evaluate(() => window.__flockDebug.contact.simulateContact(true));
   await page.waitForFunction(() => window.__flockDebug.host.getContext().selectedBallId === 'attract');
+  await setGloves(page, { hideGuide:false, distance:100, midpointY:125 });
+  await enabled();
+  await page.evaluate(() => window.__flockDebug.contact.simulateContact(false));
+  await page.waitForTimeout(220);
+  assert.equal((await state()).context.phase, 'adjust');
   assert.equal(await page.locator('#glove-cursor').isVisible(), false);
-  record('Glove midpoint highlights birds one and three; copper outside selects nothing and the next tap selects the third bird');
-  await setGloves(page, { midpointX: 160, midpointY: 125, distance: 180, angle: 0 });
+  await setGloves(page, { fragmented:true });
+  await pointTo(40, 38, 'normal'); await contactPulse(page); await page.waitForTimeout(200);
+  assert.equal((await state()).context.selectedBallId, 'normal');
+  await pointTo(200, 38, 'attract'); await contactPulse(page); await page.waitForTimeout(200);
+  assert.equal((await state()).context.selectedBallId, 'attract');
+  record('Single-glove selection on closure, switching birds, two-hand suppression and release isolation');
+  await setGloves(page, { midpointX: 160, midpointY: 125, distance: 180, angle: 0, hideGuide:false });
   await setGloves(page, { fragmented: true });
   await page.waitForFunction(() => window.__flockDebug.host.getContext().previewShot?.power01 > .5);
   await setGloves(page, { distance: Number('120') });
@@ -98,14 +137,29 @@ try {
   record('Main power meter follows real synthetic glove distance and stays above the camera bird row');
   const awaitingShot = (await state()).shotsTaken;
 
-  // An isolated bad frame must not drop the aim or change the input context.
-  const beforeNoise = (await state()).context.contextId;
+  // A single remaining glove over a different card during a dropout must not select or shoot.
+  await setGloves(page, { fragmented:false, angle:90, distance:80, midpointX:80, midpointY:38 });
+  await page.waitForTimeout(400);
+  const aimContext = (await state()).context.contextId;
+  await setGloves(page, { hideGuide:true });
+  await page.waitForFunction(() => window.__flockDebug.host.getSnapshot().feedback?.tracking === 'recovering');
+  assert.equal((await state()).context.contextId, aimContext);
+  await contactPulse(page, 70);
+  assert.equal(await page.locator('#glove-cursor').isVisible(), false);
+  await setGloves(page, { hideGuide:false, angle:0, distance:180, midpointX:160, midpointY:125 });
+  await page.waitForFunction(() => window.__flockDebug.host.getSnapshot().feedback?.validPair);
+  assert.equal((await state()).context.selectedBallId,'attract');
+  assert.equal((await state()).shotsTaken,awaitingShot);
+  record('A short loss over another bird preserves aim and blocks both contact actions');
+
+  // An isolated bad frame must not replace the selected bird.
+  const beforeNoise = (await state()).context.selectedBallId;
   await page.evaluate(async () => {
     const synthetic = window.__flockDebug.motion.controller.panel.synthetic;
     synthetic.set({hideGuide:true}); await new Promise(resolve => setTimeout(resolve, 110)); synthetic.set({hideGuide:false});
   });
   await page.waitForTimeout(250);
-  assert.equal((await state()).context.contextId, beforeNoise);
+  assert.equal((await state()).context.selectedBallId, beforeNoise);
 
   // A sustained loss suspends aiming, but the player can recover at the far distance.
   await setGloves(page, { hideGuide: true });
@@ -137,12 +191,16 @@ try {
   assert.deepEqual((await state()).context.lockedShot, lockedValues);
   assert.equal(await page.locator('#rink-power-value').textContent(),String(Math.round(lockedValues.power01*100)));
   assert.equal(await page.locator('#rink-power').getAttribute('data-locked'),'true');
+  await contactPulse(page); await page.waitForTimeout(180);
+  assert.equal((await state()).shotsTaken, awaitingShot);
+  await setGloves(page, { hideAnchor:false, hideGuide:false });
+  await enabled();
   await contactPulse(page, 1300);
   await page.waitForFunction(n => window.__flockDebug.host.getSnapshot().shotsTaken === n + 1, awaitingShot);
   await page.evaluate(() => window.__flockDebug.stepFrames(3000));
   await setGloves(page, { hideAnchor: false }); await setGloves(page, { hideGuide: false });
   await enabled();
-  record('brief noise preserves aiming; extended loss resumes at far distance; copper fires once with both gloves hidden after lock');
+  record('brief noise preserves aiming; extended loss resumes at far distance; locked copper launch waits for both gloves to return');
   const version = (await state()).context.sessionId;
   await switchLanguage(panel, 'en'); await switchLanguage(panel, 'zh-CN'); assert.equal((await state()).context.sessionId, version);
   assert.equal(await panel.locator('[data-role="calibration"]').isVisible(), false);

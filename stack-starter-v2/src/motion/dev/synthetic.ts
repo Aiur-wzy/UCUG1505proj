@@ -9,6 +9,7 @@ export class SyntheticScene {
   readonly settings: SyntheticSettings = { angle: 0, distance: 100, midpointX: 160, midpointY: 125,
     noise: 0.35, brightness: 1, hideAnchor: false, hideGuide: false, distractor: false, fragmented: false };
   mode: GloveMode = defaultGloveMode;
+  green = '#6fa64b';
   constructor(readonly canvas: HTMLCanvasElement) {}
   set(settings: Partial<SyntheticSettings>): void { Object.assign(this.settings, settings); this.draw(); }
   positions(): { anchor: Point; guide: Point } {
@@ -38,16 +39,16 @@ export class SyntheticScene {
       ctx.fillStyle = `hsl(${random() * 360} 85% ${35 + random() * 30}%)`;
       ctx.fillRect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 3);
     }
-    if (s.distractor) { ctx.fillStyle = '#00df40'; ctx.fillRect(w - 90, 25, 22, 28); }
+    if (s.distractor) { ctx.fillStyle = this.green; ctx.fillRect(w - 90, 25, 22, 28); }
     const pair = this.positions();
     for (const hand of ['anchor', 'guide'] as const) {
       if (hand === 'anchor' ? s.hideAnchor : s.hideGuide) continue;
-      const p = pair[hand]; ctx.fillStyle = hand === 'guide' && this.mode === 'red-green' ? '#f62535' : '#00df40';
+      const p = pair[hand]; ctx.fillStyle = hand === 'guide' && this.mode === 'red-green' ? '#f62535' : this.green;
       ctx.fillRect(w - p.x - 10, p.y - 14, 20, 28);
       if (s.fragmented) {
         // An off-colour seam across the glove and a detached patch of the same hue.
         ctx.fillRect(w - p.x + 24, p.y - 4, 8, 9);
-        ctx.fillStyle = '#303036'; ctx.fillRect(w - p.x - 10, p.y - 2, 20, 4);
+        ctx.fillStyle = '#303036'; ctx.fillRect(w - p.x - 10, p.y - 5, 20, 10);
       }
     }
     if (s.brightness < 1) { ctx.fillStyle = `rgba(0,0,0,${1 - s.brightness})`; ctx.fillRect(0, 0, w, h); }

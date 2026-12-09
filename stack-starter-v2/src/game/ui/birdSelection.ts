@@ -48,7 +48,7 @@ export class BirdSelection {
     const horizontal = !!this.inventory.closest('.has-glove-camera .camera-and-birds');
     this.inventory.closest<HTMLElement>('.bird-selection')!.dataset.owner = owner;
     this.inventory.setAttribute('aria-label', horizontal ? `Team ${owner} bird choices, left to right` : `Team ${owner} bird choices, top to bottom`);
-    const glove = this.visible && this.activeTeam && c.phase === 'select' && c.motionEnabled ? state.feedback?.focusedBallId ?? null : null;
+    const glove = this.visible && this.activeTeam && state.feedback?.selectionPoint ? state.feedback.focusedBallId ?? null : null;
     if (glove !== this.glove) this.dismissed = null;
     this.glove = glove;
     for (const item of this.items()) {
@@ -68,7 +68,7 @@ export class BirdSelection {
       count.classList.toggle('empty', remaining === 0);
       const hint = item.querySelector<HTMLElement>('.bird-confirm-hint')!;
       hint.hidden = glove !== id || !remaining;
-      const hintText = c.contactEnabled ? 'Tap copper to select' : 'Bring hands close and hold';
+      const hintText = c.contactEnabled ? 'Tap copper to select' : 'Press 1–4 or connect copper.';
       if (!hint.hidden && hint.dataset.copy !== hintText) { hint.dataset.copy = hintText; hint.textContent = hintText; }
       button.style.setProperty('--hold', `${glove === id ? Math.round((state.feedback?.holdProgress01 ?? 0) * 100) : 0}%`);
       item.querySelector<HTMLElement>('.bird-availability')!.textContent = remaining ? `${remaining} remaining` : 'Used this round';

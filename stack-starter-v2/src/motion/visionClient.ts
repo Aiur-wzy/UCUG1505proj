@@ -129,10 +129,6 @@ export class VisionClient {
     if (!this.worker || !this.source || this.configured !== this.configVersion) return;
     if (this.flight) { this.stats.skipped++; return; }
     const source = this.source, worker = this.worker, c = this.options.context();
-    if (c.phase === 'armed') {
-      this.lastVideoAt = this.options.now();
-      return;
-    }
     if (this.video) {
       if (this.video.readyState < 2 || this.video.currentTime === this.lastVideoTime) {
         if (this.options.now() - this.lastVideoAt > defaults.vision.frameWatchdogMs) this.fail('FRAME_TIMEOUT', 'The camera stopped sending frames. Please retry');

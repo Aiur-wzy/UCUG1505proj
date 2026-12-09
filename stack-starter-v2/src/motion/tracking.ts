@@ -7,84 +7,95 @@ const point = (blob: BlobCandidate, width: number): Point => ({ x: 1 - blob.cx /
 type Detection = Point & { area: number };
 type DetectedPair = { anchor: Detection; guide: Detection };
 
-// On acquisition, ignore small patches relative to the smallest expected glove.
-// In two-green mode, one glove plus a tiny speck cannot establish a pair.
-function acquisitionCandidates(blobs: Detection[], required: number): Detection[] {
-  const ranked = [...blobs].sort((a, b) => b.area - a.area);
-  const reference = ranked[required - 1];
-  if (!reference || reference.area < ranked[0].area * 0.25) return [];
-  return ranked.filter(blob => blob.area >= reference.area * 0.4);
+/** Only discard tiny detached specks. A possible second hand vetoes selection. */
+export function singleGlove(candidates: Record<ColorId, BlobCandidate[]>, mode: GloveMode, width: number, height: number): Point | null {
+  const blobs = mode === 'green-green' ? candidates.anchor : [...candidates.anchor, ...candidates.guide];
+  if (!blobs.length) return null;
+  const largest = blobs.reduce((a, b) => a.areaPx >= b.areaPx ? a : b);
+  if (largest.areaPx < defaults.vision.minBlobPixels * 2) return null;
+  if (blobs.some(b => b !== largest && (b.areaPx >= defaults.vision.minBlobPixels * 2 || b.areaPx >= largest.areaPx * 0.16))) return null;
+  return { x: 1 - largest.cx / width, y: largest.cy / height };
 }
-function similarArea(current: Detection, previous: Detection): boolean {
-  return current.area >= previous.area * 0.35 && current.area <= previous.area / 0.35;
+
+export class SingleGloveGate {
+  private since = 0;
+  private lastAt = -Infinity;
+  private samples = 0;
+  private previous: Point | null = null;
+
+  reset(): void {
+    this.previous = null;
+    this.samples = 0;
+  }
+
+  update(cursor: Point | null, atMs: number, lastPairAt: number): Point | null {
+    if (!cursor) {
+      this.reset();
+      return null;
+    }
+    if (!this.previous || atMs <= this.lastAt || atMs - this.lastAt > defaults.transport.maxSampleAgeMs ||
+        distance(cursor, this.previous) > defaults.vision.maxCentroidJumpWidthRatio) {
+      this.since = atMs;
+      this.samples = 0;
+    }
+    this.previous = cursor;
+    this.lastAt = atMs;
+    this.samples++;
+    // A recent pair has priority even if one glove briefly disappears behind the other.
+    return this.samples >= 4 && atMs - this.since >= 200 && atMs - lastPairAt >= 400 ? cursor : null;
+  }
 }
+
 export class PairTracker {
   private previous: DetectedPair | null = null;
-  private older: DetectedPair | null = null;
-  private olderAt = -Infinity;
+  private largestHandArea = 0;
+
+  singleCursor(candidates: Record<ColorId, BlobCandidate[]>, mode: GloveMode, width: number, height: number): Point | null {
+    const cursor = singleGlove(candidates, mode, width, height);
+    if (!cursor || mode !== 'green-green' || !this.largestHandArea) return cursor;
+    // Two touching green gloves can produce one connected component.
+    return candidates.anchor.some(b => b.areaPx > 1.6 * this.largestHandArea) ? null : cursor;
+  }
   private atMs = -Infinity;
-  reset(): void { this.previous = null; this.older = null; this.atMs = -Infinity; }
+  reset(): void {
+    this.previous = null;
+    this.atMs = -Infinity;
+    this.largestHandArea = 0;
+  }
   update(candidates: Record<ColorId, BlobCandidate[]>, mode: GloveMode, width: number, atMs: number): PairResult {
-    if (atMs <= this.atMs || atMs - this.atMs > defaults.transport.maxSampleAgeMs) this.reset();
-    const detect = (blob: BlobCandidate): Detection => ({ ...point(blob, width), area: blob.areaPx });
     const sameColor = mode === 'green-green';
-    let anchor = candidates.anchor.map(detect);
-    let guide = sameColor ? [] : candidates.guide.map(detect);
-    if (!this.previous) {
-      anchor = acquisitionCandidates(anchor, sameColor ? 2 : 1);
-      if (!sameColor) guide = acquisitionCandidates(guide, 1);
+    const detect = (b: BlobCandidate): Detection => ({ ...point(b, width), area: b.areaPx });
+    const anchor = candidates.anchor.map(detect);
+    const guide = sameColor ? anchor : candidates.guide.map(detect);
+    if (!anchor.length && !guide.length) this.largestHandArea = 0;
+
+    // History ranks current measurements only. Never emit a previous position as a new sample.
+    const age = atMs - this.atMs;
+    const previous = age > 0 && age < 800 ? this.previous : null;
+    const continuity = previous ? 1 - age / 800 : 0;
+    const largest = Math.max(0, ...anchor.map(b => b.area));
+    const usable = (b: Detection, last?: Detection) =>
+      !sameColor || b.area >= defaults.vision.minBlobPixels * 2 || b.area >= largest * .7 ||
+      (last && age <= defaults.transport.maxSampleAgeMs && distance(b, last) < .08);
+    const score = (b: Detection, last?: Detection) =>
+      .05 * Math.log(b.area) - (last ? continuity * Math.min(.25, distance(b, last)) : 0);
+
+    let selected: DetectedPair | undefined;
+    let best = -Infinity;
+    let tooClose = false;
+    for (const a of anchor) for (const b of guide) {
+      if (a === b || !usable(a, previous?.anchor) || !usable(b, previous?.guide)) continue;
+      if (sameColor && !previous && (a.y < b.y || (a.y === b.y && a.x > b.x))) continue;
+      const gap = distance(a, b);
+      if (gap < .04) { tooClose = true; continue; }
+      // Prefer two sizeable, separate gloves. Extra blobs and fast moves never veto a pair.
+      const rank = score(a, previous?.anchor) + score(b, previous?.guide)
+        + .2 * Math.min(gap, .25) - .11 * Math.min(.4, Math.abs(Math.log(a.area / b.area)));
+      if (rank > best) { best = rank; selected = { anchor: a, guide: b }; }
     }
-    // Keep looking near the last measured hands through a bad frame.
-    const fail = (reason: Exclude<PairResult, { valid: true }>['reason']): PairResult => ({ valid: false, reason });
-    if (anchor.length < (sameColor ? 2 : 1) || (!sameColor && !guide.length)) return fail('COLOR_MISSING');
-    const choices: DetectedPair[] = [];
-    if (sameColor) {
-      for (let i = 0; i < anchor.length; i++) for (let j = i + 1; j < anchor.length; j++) {
-        const [a, b] = [anchor[i], anchor[j]].sort((a, b) => b.y - a.y || a.x - b.x);
-        choices.push({ anchor: a, guide: b });
-        if (this.previous) choices.push({ anchor: b, guide: a });
-      }
-    } else for (const a of anchor) for (const b of guide) choices.push({ anchor: a, guide: b });
-    let selected: DetectedPair;
-    if (!this.previous) {
-      if (choices.length !== 1) return fail('AMBIGUOUS_BLOBS');
-      selected = choices[0];
-    } else {
-      const previous = this.previous;
-      const predict = (hand: keyof DetectedPair): Point => {
-        const last = previous[hand], prior = this.older?.[hand];
-        if (!prior) return last;
-        const steps = Math.min(1, (atMs - this.atMs) / (this.atMs - this.olderAt));
-        return { x: last.x + (last.x - prior.x) * steps, y: last.y + (last.y - prior.y) * steps };
-      };
-      const anchorAt = predict('anchor'), guideAt = predict('guide');
-      const cost = (pair: DetectedPair) => distance(pair.anchor, anchorAt) + distance(pair.guide, guideAt)
-        + 0.025 * (Math.abs(Math.log(pair.anchor.area / previous.anchor.area)) + Math.abs(Math.log(pair.guide.area / previous.guide.area)));
-      let ranked = choices.filter(p => similarArea(p.anchor, previous.anchor) && similarArea(p.guide, previous.guide))
-        .map(pair => ({ pair, a: distance(pair.anchor, previous.anchor), b: distance(pair.guide, previous.guide) }))
-        .filter(item => Math.max(item.a, item.b) <= defaults.vision.maxCentroidJumpWidthRatio)
-        .map(item => ({ pair: item.pair, cost: cost(item.pair) }))
-        .sort((a, b) => a.cost - b.cost);
-      if (!ranked.length) {
-        // A new pose can move faster or change area more than a local match.
-        // Reacquire a clearly identifiable pair from this very frame.
-        const a = acquisitionCandidates(anchor, sameColor ? 2 : 1);
-        const b = sameColor ? a : acquisitionCandidates(guide, 1);
-        if (a.length !== (sameColor ? 2 : 1) || b.length !== (sameColor ? 2 : 1)) return fail('POSITION_JUMP');
-        ranked = choices.filter(p => a.includes(p.anchor) && b.includes(p.guide))
-          .map(pair => ({ pair, cost: cost(pair) })).sort((x, y) => x.cost - y.cost);
-      }
-      selected = ranked[0].pair;
-      const alternate = ranked.slice(1).find(({ pair }) => !(sameColor && pair.anchor === selected.guide && pair.guide === selected.anchor));
-      // Similar matches inside one hand's footprint still give a useful position.
-      if (alternate && alternate.cost - ranked[0].cost < 0.04 &&
-        Math.max(distance(selected.anchor, alternate.pair.anchor), distance(selected.guide, alternate.pair.guide)) > 0.055) {
-        return fail('AMBIGUOUS_BLOBS');
-      }
-    }
-    if (distance(selected.anchor, selected.guide) < 0.055) return fail('PAIR_TOO_CLOSE');
-    this.older = this.previous; this.olderAt = this.atMs;
+    if (!selected) return { valid: false, reason: tooClose ? 'PAIR_TOO_CLOSE' : 'COLOR_MISSING' };
     this.previous = selected; this.atMs = atMs;
+    this.largestHandArea = Math.max(selected.anchor.area, selected.guide.area);
     const pair: HandPair = { anchor: { x: selected.anchor.x, y: selected.anchor.y }, guide: { x: selected.guide.x, y: selected.guide.y } };
     return { valid: true, pair, reason: 'NONE' };
   }

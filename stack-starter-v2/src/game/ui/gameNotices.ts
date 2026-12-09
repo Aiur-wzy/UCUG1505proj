@@ -44,7 +44,7 @@ export class GameNotices {
     const flow = flowPresentation(state);
     const title = c.scene === 'calibration' ? status : flow.title;
     const selectDetail = state.mode === 'duel' && c.previewSource === 'motion'
-      ? c.activePlayerId === 'B' ? 'B enters the camera; A steps out. Point to a bird.' : 'A enters the camera; B steps out. Point to a bird.'
+      ? c.activePlayerId === 'B' ? 'B shows one glove; A steps out. Point to a bird.' : 'A shows one glove; B steps out. Point to a bird.'
       : 'Choose your next bird.';
     const caption = c.scene === 'calibration' ? detail
       : c.phase === 'select' ? selectDetail : c.phase === 'adjust' ? 'Set your direction and power.'

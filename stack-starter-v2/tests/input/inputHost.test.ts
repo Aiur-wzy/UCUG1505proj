@@ -112,13 +112,16 @@ describe('motion and keyboard sharing one host', () => {
     expect(h.send('CANCEL_SHOT', {}).accepted).toBe(true);
     h.send('ARM_SHOT', {}); expect(h.send('FIRE', {}).accepted).toBe(true);
   });
-  it('fires the locked shot by copper contact after both hands leave the camera', () => {
+  it('preserves the lock but needs the pair back before copper can fire', () => {
     const h = harness('motion'); h.host.setContactReady(true); h.toPhase('adjust');
     expect(h.host.captureContact('tap')).toBe(true);
     expect(h.host.submit(h.host.command('ARM_SHOT', { snapshotId: 'tap' }, 'contact')).accepted).toBe(true);
     const locked = h.host.getContext().lockedShot!;
     h.report({ tracking: 'lost', validPair: false, rearmed: false }); h.advance(1500);
     expect(h.host.getContext()).toMatchObject({ phase: 'armed', motionEnabled: false, lockedShot: locked });
+    expect(h.host.captureContact('missing')).toBe(false);
+    expect(h.host.submit(h.host.command('FIRE', {}, 'contact')).reason).toBe('TRACKING_UNREADY');
+    h.ready();
     expect(h.host.submit(h.host.command('FIRE', {}, 'contact')).accepted).toBe(true);
     expect(h.shots).toHaveLength(1); expect(h.shots[0]).toMatchObject(locked);
   });

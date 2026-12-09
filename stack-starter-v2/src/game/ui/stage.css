@@ -210,7 +210,29 @@
 #play-screen.has-glove-camera .camera-and-birds .bird-tooltip::after { left: 0; right: 0; top: -14px; height: 14px; width: 100%; }
 #play-screen.has-glove-camera[data-game-mode=duel] .arena-stage { grid-template-columns: minmax(0, calc(var(--rink-height) * var(--rink-ratio))) auto; }
 #play-screen.has-glove-camera[data-game-mode=duel] .camera-and-birds .bird-selection:not(.active-team) { display: none; }
-#play-screen.has-glove-camera[data-game-mode=duel] .camera-and-birds .bird-selection.active-team::before { content: attr(data-owner); display: block; font: 600 18px Georgia,serif; color: #58755e; margin: 0 0 8px 4px; }
+#play-screen[data-game-mode=duel] .bird-selection[data-owner=A] { --team-color: #00655f; }
+#play-screen[data-game-mode=duel] .bird-selection[data-owner=B] { --team-color: #ae3b21; }
+#play-screen[data-game-mode=duel] .bird-selection::before {
+  content: attr(data-owner);
+  display: grid;
+  place-items: center;
+  width: min(100%, 54px);
+  height: 36px;
+  margin: 0 auto 8px;
+  border-radius: 12px;
+  background: var(--team-color);
+  color: white;
+  font: 800 26px/1 'Segoe UI', sans-serif;
+}
+#play-screen.has-glove-camera[data-game-mode=duel] .camera-and-birds .bird-selection.active-team::before {
+  width: 72px;
+  height: 44px;
+  margin-left: 0;
+  font-size: 32px;
+}
+#play-screen[data-game-mode=duel] .bird-selection.active-team .inventory {
+  box-shadow: 0 0 0 2px var(--team-color);
+}
 .rink-camera-view { overflow: hidden; }
 #play-screen.has-glove-camera .camera-and-birds .bird-choice:has(.glove-focused) .bird-tooltip { top: auto; bottom: calc(100% + 8px); }
 #play-screen.has-glove-camera .camera-and-birds .bird-choice:has(.glove-focused) .bird-tooltip::before { top: auto; bottom: -7px; transform: rotate(225deg); }
@@ -220,7 +242,6 @@
 .camera-selection-band span { border-right: 1px dashed #f4fff455; padding: 6px 8px; font: 12px Georgia,serif; color: #fafff5cc; background: #e0f0dc08; text-shadow: 0 1px 3px #142e24; }
 .camera-selection-band .bird-icon { width: clamp(17px, 2.3vw, 32px); height: auto; display: block; }
 #glove-cursor { position: absolute; z-index: 2; pointer-events: none; width: 24px; height: 24px; transform: translate(-50%, -50%); display: grid; place-items: center; }
-#glove-cursor::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#ffe68a var(--dwell, 0deg), transparent 0deg); mask: radial-gradient(circle, transparent 47%, black 49%); }
 #glove-cursor i { width: 11px; height: 11px; box-sizing: border-box; border: 2px solid #193933; border-radius: 50%; background: #fff4a4; box-shadow: 0 0 0 1px white; }
 #glove-cursor[hidden], .rink-camera:not([data-live=true]) #glove-cursor { display: none; }
 .camera-selection-band span:last-child { border-right: 0; }

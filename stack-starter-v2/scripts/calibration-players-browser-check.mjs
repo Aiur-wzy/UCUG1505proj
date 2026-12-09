@@ -10,7 +10,7 @@ const record = text => {checks.push(text); console.log('PASS ' + text);};
 async function setup(mode) {
   const context = await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
   context.on('page', p => p.on('pageerror', e => errors.push(e.message)));
-  const page = await context.newPage(); await page.goto('http://127.0.0.1:4173/dev/game.html');
+  const page = await context.newPage(); await page.goto((process.env.FLOCK_TEST_URL || 'http://127.0.0.1:4173') + '/dev/game.html');
   await page.locator('#start-game:not([disabled])').waitFor();
   await page.locator('[data-mode="'+mode+'"]').click();
   const opened = page.waitForEvent('popup'); await page.locator('#start-game').click(); const panel = await opened;
@@ -28,6 +28,16 @@ async function save(panel) {await panel.locator('[data-role=confirm-direction]')
 try {
   {
     const {context,page,panel} = await setup('solo');
+    const preset = panel.locator('[data-role=color-preset]');
+    assert.equal(await preset.inputValue(), 'measured');
+    assert.match(await preset.locator('option:checked').innerText(), /实测黄绿/);
+    for (const [id, expected] of [['original',[120,120,18,.4,.25]],['wide',[120,120,25,.3,.2]],['measured',[99,99,25,.3,.2]]]) {
+      await preset.selectOption(id);
+      assert.deepEqual(await panel.locator('[data-color]').evaluateAll(inputs=>inputs.map(i=>Number(i.value))), expected);
+      await page.waitForFunction(id=>localStorage.getItem('flock.gloveColorPreset')===id,id);
+      await page.waitForFunction(()=>window.__flockDebug.motion.controller.diagnostics.feedback?.validPair);
+    }
+    record('All three glove presets apply both hues and thresholds and keep tracking in the detached panel');
     assert.equal(await panel.locator('[data-action=camera],[data-action=synthetic],[data-action=stop]').count(),0);
     assert.equal(await panel.locator('[data-role=calibration] > .motion-small').count(),0);
     assert.equal(await panel.locator('[data-role=calibration-title]').textContent(),'三个姿势校准');
@@ -113,7 +123,7 @@ try {
       await page.waitForTimeout(180);
     };
     const phase = () => page.evaluate(() => window.__flockDebug.host.getContext().phase);
-    await setGloves(page, {midpointX:120, midpointY:40, angle:80, distance:90});
+    await setGloves(page, {midpointX:120, midpointY:40, angle:0, distance:0, hideGuide:true});
     await page.waitForFunction(() => window.__flockDebug.host.getSnapshot().feedback?.focusedBallId === 'repel');
     const levels = panel.locator('#contact-levels dd');
     await page.evaluate(() => window.__flockDebug.contact.simulateContact(true, 1));
@@ -123,7 +133,7 @@ try {
     await panel.waitForFunction(() => document.querySelector('[data-contact-channel="1"] dd')?.textContent === '铜片已分开');
     assert.equal(await phase(), 'select');
     await pulse(0); assert.equal(await phase(), 'adjust');
-    await setGloves(page, {midpointX:160, midpointY:120, angle:0, distance:100});
+    await setGloves(page, {midpointX:160, midpointY:120, angle:0, distance:100, hideAnchor:false, hideGuide:false});
     await page.waitForTimeout(400);
     await pulse(1); assert.equal(await phase(), 'adjust');
     await pulse(0); assert.equal(await phase(), 'resolving');
@@ -133,11 +143,11 @@ try {
     await page.waitForFunction(() => window.__flockDebug.host.getContext().activePlayerId === 'B');
     await page.evaluate(() => window.__flockDebug.contact.simulateContact(false, 1));
     await page.waitForTimeout(400); assert.equal(await phase(), 'select');
-    await setGloves(page, {midpointX:200, midpointY:40, angle:80, distance:90, hideAnchor:false, hideGuide:false});
+    await setGloves(page, {midpointX:200, midpointY:40, angle:0, distance:0, hideAnchor:true, hideGuide:false});
     await page.waitForFunction(() => window.__flockDebug.host.getSnapshot().feedback?.focusedBallId === 'attract' && window.__flockDebug.host.getContext().contactEnabled);
     await pulse(0); assert.equal(await phase(), 'select');
     await pulse(1); assert.equal(await phase(), 'adjust');
-    await setGloves(page, {midpointX:160, midpointY:120, angle:0, distance:100});
+    await setGloves(page, {midpointX:160, midpointY:120, angle:0, distance:100, hideAnchor:false, hideGuide:false});
     await page.waitForTimeout(400);
     await pulse(0); assert.equal(await phase(), 'adjust');
     await pulse(1); assert.equal(await phase(), 'resolving');

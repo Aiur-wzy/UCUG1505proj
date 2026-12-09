@@ -11,6 +11,8 @@ import { totalShots } from '../core/modeRules';
 import { language, translate } from '../../i18n';
 import { rinkRenderScale } from '../ui/renderScale';
 
+const teamColors = { A: '#00655f', B: '#ae3b21' };
+
 export class PlayScene extends Phaser.Scene {
   world!: PhysicsWorld;
   private graphics!: Phaser.GameObjects.Graphics;
@@ -33,7 +35,7 @@ export class PlayScene extends Phaser.Scene {
     const collision = (speed = 1, pan = 0) => { if (audible()) this.audio.play('collision', Math.min(1, .12 + speed / 18), pan); };
     const effect = (kind: 'repel' | 'attract', pan: number) => { if (audible()) this.audio.play(kind, 1, pan); };
     this.events.on('birdimpact', collision); this.events.on('effectstart', effect); this.events.on('wallbounce', impact);
-    for (let i = 0; i < totalShots('duel'); i++) this.owners.push(this.add.text(0, 0, '', { fontFamily: 'Segoe UI, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#24474a' }).setOrigin(0.5));
+    for (let i = 0; i < totalShots('duel'); i++) this.owners.push(this.add.text(0, 0, '', { fontFamily: 'Segoe UI, sans-serif', fontSize: '18px', fontStyle: 'bold' }).setOrigin(0.5));
     for (let i = 0; i < Math.max(3, ...levels.map(level => level.scoringZones?.length ?? 3)); i++) this.zoneLabels.push(this.add.text(0, 0, '', { fontFamily: 'Segoe UI, sans-serif', fontSize: '13px', color: '#52746a' }).setOrigin(0.5));
     this.events.once('shutdown', () => { this.world.destroy(); this.events.off('birdimpact', collision); this.events.off('effectstart', effect); this.events.off('wallbounce', impact); this.events.removeAllListeners('settled'); this.events.removeAllListeners('diagnostic'); });
     this.ready(this);
@@ -148,20 +150,30 @@ export class PlayScene extends Phaser.Scene {
       this.owners[index]?.setVisible(ball.inPlay && this.state.mode === 'duel');
       if (!ball.inPlay) continue;
       this.drawBird(ball.x, ball.y, ball.typeId, ball.ownerId);
-      this.owners[index].setText(this.state.mode === 'duel' ? ball.ownerId : '').setPosition(ball.x, ball.y + 7);
+      if (this.state.mode === 'duel') {
+        const label = this.owners[index];
+        if (label.text !== ball.ownerId) {
+          label.setColor(teamColors[ball.ownerId]).setText(ball.ownerId);
+        }
+        label.setPosition(ball.x, ball.y + 7);
+      }
     }
     for (let i = this.world.balls.length; i < this.owners.length; i++) this.owners[i].setVisible(false);
     if (this.state.context.scene === 'play' && !this.state.paused) drawShotPreview(g, this.state, this.predictionVisible);
     const c = this.state.context;
     Object.assign(this.game.canvas.dataset, { phase: c.phase, aim: String(c.lockedShot?.aimDeg ?? c.previewShot?.aimDeg ?? 0), balls: String(this.world.balls.length), turn: String(c.turnId), prediction: String(this.predictionVisible) });
   }
-  private drawBird(x: number, y: number, type: string, owner: string): void {
+  private drawBird(x: number, y: number, type: string, owner: keyof typeof teamColors): void {
     const g = this.graphics, fill = ballDefinitions.find(ball => ball.id === type)!.color;
     g.fillStyle(0x24474a, 0.13).fillEllipse(x + 2, y + 7, 41, 30);
-    g.fillStyle(fill).fillCircle(x, y, 18).lineStyle(2, owner === 'A' ? 0x325e57 : 0xaf6049).strokeCircle(x, y, 18);
+    const duel = this.state?.mode === 'duel';
+    const outline = duel ? parseInt(teamColors[owner].slice(1), 16) : owner === 'A' ? 0x325e57 : 0xaf6049;
+    g.fillStyle(fill).fillCircle(x, y, 18);
+    g.lineStyle(2, outline).strokeCircle(x, y, 18);
     g.fillStyle(0xfff7e5, 0.8).fillEllipse(x, y + 6, 25, 18);
     g.lineStyle(2, 0x31514a).lineBetween(x - 7, y - 15, x - 10, y - 21).lineBetween(x - 7, y - 15, x - 3, y - 21);
-    g.fillStyle(0x24474a).fillCircle(x - 6, y - 5, 2.6).fillCircle(x + 6, y - 5, 2.6);
-    g.fillStyle(0xe58d4e).fillTriangle(x - 3, y - 1, x + 3, y - 1, x, y + 3);
+    const faceY = duel ? y - 3 : y;
+    g.fillStyle(0x24474a).fillCircle(x - 6, faceY - 5, 2.6).fillCircle(x + 6, faceY - 5, 2.6);
+    g.fillStyle(0xe58d4e).fillTriangle(x - 3, faceY - 1, x + 3, faceY - 1, x, faceY + 3);
   }
 }

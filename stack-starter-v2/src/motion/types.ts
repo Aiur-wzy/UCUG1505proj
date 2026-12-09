@@ -8,7 +8,7 @@ export interface HandPair { anchor: Point; guide: Point }
 export type PairResult = { valid: true; pair: HandPair; reason: 'NONE' }
   | { valid: false; reason: FeedbackReason };
 export interface CalibrationProfile {
-  framePowerRange?: { close: number; far: number };
+  framePowerRange?: { close: number; far: number; verticalClose: number; verticalFar: number };
   playerId: PlayerId; version: number; mode: GloveMode; config: VisionConfig;
   /** Recorded neutral pose for diagnostics only; direct axis aiming has no angular zero offset. */
   theta0Deg: number; dClose: number; dFar: number; sign: 1 | -1;

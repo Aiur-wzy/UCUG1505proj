@@ -67,6 +67,7 @@ export class InputHost implements MotionHost {
   captureContact(id: string, before = this.now()): boolean {
     const c = this.state.context;
     if (!c.contactEnabled || !c.inputEnabled) return false;
+    if (c.phase === 'armed' && c.previewSource === 'motion' && !this.trackingReady()) return false;
     if (c.phase === 'armed') { this.contactHoldUntil = this.now() + 3030; return true; }
     if (c.phase !== 'adjust' || !c.previewShot || (c.previewSource === 'motion' && (!this.trackingReady() || this.previewContext !== c.contextId || !this.fresh(this.lastPreviewAt, defaults.transport.maxSampleAgeMs)))) return false;
     const recent = this.previews.filter(p => p.at <= before && this.now() - p.at <= 200).at(-1);
@@ -227,6 +228,9 @@ export class InputHost implements MotionHost {
       feedback.validPair && feedback.calibrated;
   }
   private updateMotionGate(): boolean {
+    const feedback = this.state.feedback;
+    // Keep the preview and its context through brief dropouts. Commands still require trackingReady().
+    if (feedback?.tracking === 'recovering' && this.fresh(feedback.atMs, defaults.vision.trackingGraceMs)) return false;
     const enabled = this.trackingReady(), wasEnabled = this.state.context.motionEnabled;
     if (enabled === wasEnabled) return false;
     this.state.context.motionEnabled = enabled;
@@ -290,11 +294,18 @@ export class InputHost implements MotionHost {
     if ((command.type === 'PREVIEW_SHOT' && command.source !== c.previewSource) || (command.source === 'motion' && c.previewSource !== 'motion')) return finish('INACTIVE_SOURCE');
     if (command.source === 'motion' && !c.motionActionsEnabled.includes(command.type)) return finish('ACTION_DISABLED');
     if (command.source === 'contact' && !c.contactEnabled) return finish('INPUT_DISABLED');
-    if (command.source === 'contact' && c.previewSource === 'motion' && command.type !== 'CANCEL_SHOT' && !(command.type === 'FIRE' && c.phase === 'armed') && !this.trackingReady()) return finish('TRACKING_UNREADY');
+    const gloveSelection = command.source === 'contact' && c.previewSource === 'motion' && command.type === 'SELECT_BALL';
+    if (gloveSelection) {
+      const feedback = this.state.feedback;
+      if (!feedback?.selectionPoint || feedback.validPair || feedback.tracking !== 'ready' ||
+          feedback.focusedBallId !== command.payload.ballTypeId || !this.fresh(feedback.atMs, defaults.transport.maxFeedbackAgeMs)) {
+        return finish('TRACKING_UNREADY');
+      }
+    } else if (command.source === 'contact' && c.previewSource === 'motion' && command.type !== 'CANCEL_SHOT' && !this.trackingReady()) return finish('TRACKING_UNREADY');
     if (command.type === 'COMMIT_SHOT' && command.source !== 'contact') return finish('ACTION_DISABLED');
     if (!c.inputEnabled || this.disposed) return finish('INPUT_DISABLED');
     if (command.source === 'motion' && (!c.motionEnabled || this.state.feedback?.contextId !== c.contextId || !this.trackingReady())) return finish('TRACKING_UNREADY');
-    if (!allowed[c.phase].includes(command.type)) return finish('WRONG_PHASE');
+    if (!(gloveSelection && c.phase === 'adjust') && !allowed[c.phase].includes(command.type)) return finish('WRONG_PHASE');
     if (!this.fresh(command.atMs, defaults.transport.maxSampleAgeMs)) return finish('STALE_INPUT');
     const payload = command.payload;
     if (command.type === 'PREVIEW_SHOT') {
@@ -306,6 +317,7 @@ export class InputHost implements MotionHost {
     if (command.type === 'SELECT_BALL') {
       if (Object.keys(payload).length !== 1 || typeof command.payload.ballTypeId !== 'string' || !isBallType(command.payload.ballTypeId)) return finish('INVALID_PAYLOAD');
       if (this.state.inventories[c.activePlayerId!][command.payload.ballTypeId] <= 0) return finish('OUT_OF_STOCK');
+      if (gloveSelection) this.clearTracking();
       c.selectedBallId = command.payload.ballTypeId; c.previewShot ??= { ...defaults.defaultShot }; c.phase = 'adjust';
     } else {
       const snapshotCommand = command.type === 'COMMIT_SHOT' || (command.type === 'ARM_SHOT' && command.source === 'contact');

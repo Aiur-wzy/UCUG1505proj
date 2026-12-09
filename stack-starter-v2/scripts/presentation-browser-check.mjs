@@ -12,7 +12,7 @@ const record=s=>{checks.push(s);console.log('PASS '+s);};
 const state=()=>page.evaluate(()=>window.__flockDebug.host.getSnapshot());
 async function capture(step,distance){await setGloves(page, { distance: Number(String(distance)) });await page.waitForTimeout(400);await panel.locator(`[data-capture="${step}"]`).click();await panel.locator(`[data-capture="${step}"][data-done]`).waitFor({timeout:15000});}
 try{
-  await page.goto('http://127.0.0.1:4173/dev/game.html');await page.locator('#start-game:not([disabled])').waitFor();
+  await page.goto((process.env.FLOCK_TEST_URL || 'http://127.0.0.1:4173') + '/dev/game.html');await page.locator('#start-game:not([disabled])').waitFor();
   const popup=page.waitForEvent('popup');await page.locator('#start-game').click();panel=await popup;await panel.waitForLoadState();
   await page.locator('#turn-announcement').waitFor({state:'hidden'});
   for (let i=0;i<2;i++) {
@@ -71,7 +71,7 @@ try{
   await panel.locator('[data-role="confirm-direction"]').check();await panel.locator('[data-action="save"]').click();
   await page.waitForFunction(()=>window.__flockDebug.host.getContext().motionEnabled);
   await panel.locator('#contact-connect').click();await page.waitForFunction(()=>window.__flockDebug.host.getContext().contactEnabled);
-  await setGloves(page, { distance: Number('50') });await setGloves(page, { midpointY: Number('45') });
+  await setGloves(page, { distance: 0, midpointY: 45, hideGuide:true });
   await page.mouse.move(0,0);await page.locator('#turn-announcement').waitFor({state:'hidden'});
   const ids=['normal','repel','attract','sticky'], copies=[];
   for(let i=0;i<4;i++){
@@ -89,18 +89,15 @@ try{
   record('Real synthetic glove frames hover all four horizontal slots, show distinct ability bubbles, and clear on exit without selecting or spending birds');
   await setGloves(page, { midpointX: Number('120') });await setGloves(page, { midpointY: Number('45') });
   await page.locator('#inventory [data-ball="repel"].glove-focused').waitFor();
-  await setGloves(page, { distance: 120, angle: 85 });
-  await page.waitForFunction(() => window.__flockDebug.motion.controller.diagnostics.observation?.r > .3);
   await panel.locator('#contact-disconnect').click();
-  await page.waitForFunction(() => document.querySelector('#bird-info-repel .bird-confirm-hint')?.textContent === '双手靠近并保持');
-  await setGloves(page, { distance: 50 });
-  await page.waitForFunction(() => {
-    const progress = parseFloat(document.querySelector('#glove-cursor').style.getPropertyValue('--dwell'));
-    return progress > 0 && progress < 360;
-  });
-  await page.waitForFunction(()=>window.__flockDebug.host.getContext().selectedBallId==='repel');
-  assert.equal((await state()).shotsTaken,0);record('The same top-camera target retains close-pose dwell selection when contact confirmation is disabled');
-  await setGloves(page, { midpointY: Number('145') });
+  await page.waitForTimeout(850);
+  assert.equal((await state()).context.selectedBallId,null);
+  await setGloves(page, { distance: 50, angle: 90, hideGuide:false });
+  await page.waitForTimeout(850);
+  assert.equal((await state()).context.selectedBallId,null);
+  assert.equal(await page.locator('#glove-cursor').isVisible(),false);
+  record('Neither single-glove hover nor a close pair selects automatically without copper');
+  await setGloves(page, { midpointY: 145 });
   await page.evaluate(()=>window.__flockDebug.host.start('duel',0,'motion'));
   await page.waitForFunction(()=>window.__flockDebug.host.getContext().motionEnabled);
   assert.equal(await page.locator('#inventory-a').isVisible(),true);assert.equal(await page.locator('#inventory').isVisible(),false);

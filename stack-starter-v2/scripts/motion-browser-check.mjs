@@ -145,15 +145,14 @@ try {
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.feedback?.validPair === false);
   await set({ distance: 100, angle: 0 });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.feedback?.validPair === true);
-  // Lose history before ambiguous reacquisition; otherwise history can correctly
-  // reject a distant third component while retaining the two known gloves.
+  // Even without history, a third component must not disable both gloves.
   await set({ hideGuide: true });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.feedback?.validPair === false);
-  await page.waitForTimeout(350); // Let the last-known association expire before testing cold acquisition.
+  await page.waitForTimeout(900); // Let the last-known association expire before testing cold acquisition.
   await set({ angle: 0, hideGuide: false, distractor: true });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.frame?.candidates.anchor.length === 3);
-  assert.equal((await inspect()).diagnostics.feedback.validPair, false);
-  record('merged green hands and ambiguous third component disable input; separated vertical hands remain valid');
+  assert.equal((await inspect()).diagnostics.feedback.validPair, true);
+  record('merged green hands stop input; a third component does not block reacquisition');
   await set({ distractor: false, noise: 1, brightness: .55, distance: 50 });
   await page.waitForFunction(() => window.__motionLab.inspect().diagnostics.observation?.rearmed === true, undefined, { timeout: 10000 });
   assert.equal((await inspect()).stats.maxInFlight, 1);
@@ -180,7 +179,7 @@ try {
     navigator.mediaDevices.getUserMedia = async () => {
       const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 240;
       const ctx = canvas.getContext('2d');
-      const draw = () => { ctx.fillStyle = '#26343b'; ctx.fillRect(0, 0, 320, 240); ctx.fillStyle = '#00df40'; ctx.fillRect(200, 100, 20, 28); ctx.fillStyle = '#f62535'; ctx.fillRect(100, 100, 20, 28); };
+      const draw = () => { ctx.fillStyle = '#26343b'; ctx.fillRect(0, 0, 320, 240); ctx.fillStyle = '#6fa64b'; ctx.fillRect(200, 100, 20, 28); ctx.fillStyle = '#f62535'; ctx.fillRect(100, 100, 20, 28); };
       draw(); window.__testCameraTimer = setInterval(draw, 40);
       window.__testCameraStream = canvas.captureStream(25); return window.__testCameraStream;
     };

@@ -77,14 +77,14 @@ try {
   await startSimulation(page); await setGloves(page, { distance: 100 });
   await page.waitForFunction(() => window.__flockDebug.motion.preparation()?.source === 'simulation' && window.__flockDebug.motion.controller?.visionStats?.received > 0);
   await page.waitForFunction(() => window.__flockDebug.host.getContext().scene === 'play' && window.__flockDebug.host.getContext().motionEnabled);
-  for (const [distance, power] of [[48, 0], [120, 0.5], [192, 1]]) {
-    await setGloves(page, { angle: 0, distance });
+  for (const [distance, power] of [[72, 0], [86, 0.0775], [101, 0.16], [153, 0.5], [224, 1]]) {
+    await setGloves(page, { angle: 0, midpointY: 120, distance });
     await page.waitForFunction(target => {
       const observation = window.__flockDebug.motion.controller.diagnostics.observation;
       return observation && Math.abs(observation.power01 - target) < 0.035 && Math.abs(observation.aimDeg) < 3;
     }, power);
   }
-  console.log('PASS uncalibrated player can aim straight with default power at 0%, 50%, 100%');
+  console.log('PASS uncalibrated player can aim straight with default power at 0%, 8%, 16%, 50%, 100%');
   await panel.locator('#contact-source').selectOption('virtual');
   await panel.locator('#contact-connect').click(); await ready();
   await panel.locator('[data-language]').first().selectOption('en');

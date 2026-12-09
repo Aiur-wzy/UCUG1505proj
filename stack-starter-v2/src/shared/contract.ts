@@ -77,7 +77,7 @@ export interface CommandResult {
   phase: Phase;
   shotId?: string;
 }
-export type TrackingState = 'starting' | 'calibrating' | 'ready' | 'lost' | 'error' | 'stopped';
+export type TrackingState = 'starting' | 'calibrating' | 'ready' | 'recovering' | 'lost' | 'error' | 'stopped';
 export type FeedbackReason = 'NONE' | 'CAMERA_DENIED' | 'CAMERA_MISSING'
   | 'COLOR_MISSING' | 'AMBIGUOUS_BLOBS' | 'PAIR_TOO_CLOSE'
   | 'POSITION_JUMP' | 'CALIBRATION_REQUIRED' | 'PROFILE_MISMATCH'
@@ -100,7 +100,7 @@ export interface InteractionFeedback {
   /** [0,1], display only; never authorizes a shot. */
   holdProgress01: number;
   focusedBallId: string | null;
-  /** Midpoint in the mirrored camera, normalized by frame width and height. */
+  /** Single glove center in the mirrored camera, normalized by frame width and height. */
   selectionPoint?: { x: number; y: number };
 }
 export interface CalibrationResult {

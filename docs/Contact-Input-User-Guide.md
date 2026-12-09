@@ -4,9 +4,9 @@ Double-click `Start-Game.cmd` to open the game inside Flock & Flick SerialContro
 
 ## 准备与就绪
 
-选择「手套」并开始游戏。摄像头启动后 A、B 均可直接使用默认校准。默认将横向手距除以画面宽度、纵向手距除以画面高度，再用勾股定理合成。合成距离为 20%、50%、80% 时分别对应零、半、满力度。双手连线竖直时向正前方瞄准。若现场站位让玩家难以达到舒适力度，可在控制面板点「重新校准当前玩家」，请协助者记录中立、近距和远距，再确认保存。
+选择「手套」并开始游戏。摄像头启动后 A、B 均可直接使用默认校准。双手竖直时，手套中心间距达到画面高度的 30%、约 64%、90% 分别对应零、半、满力度。低力度区间更平缓，手距 36% 时约为 8% 力度。水平时对应画面宽度的 20%、50%、80%。斜向时满力度手距随角度平滑变化。双手连线竖直时向正前方瞄准。若现场站位让玩家难以达到舒适力度，可在控制面板点「重新校准当前玩家」，请协助者记录中立、近距和远距，再确认保存。
 
-使用默认或个人校准时，识别到双手连线即就绪，任意有效手距都可以选鸟和瞄准。短暂干扰时会持续匹配并将箭头保留最多约 0.2 秒；持续丢失时暂停瞄准，一旦重新识别就自动恢复。双步锁定后可将两手移出画面，在锁定后 5 秒内再次触碰并松开铜片发射。
+只让一只手套入镜，把光标移到画面顶部的小鸟格内，铜片一接通就选中。松开铜片，双手入镜后转动连线瞄准、拉开手距加力。锁定前可重新单手选鸟。双步模式下，双手入镜时轻碰并松开锁定，5 秒内再碰一次并松开发射。中途丢手会保留锁定值，双手回来后再碰。直投模式下双手入镜时一次轻碰并松开即发射。无铜片时按 1–4 选鸟。
 
 ## Quick start without hardware
 
@@ -25,7 +25,7 @@ Direction now follows the actual line between the hands in the mirrored preview:
 | --- | --- | --- |
 | Menu / result / pause | Activate highlighted option | Result: menu; pause: resume; root menu: no action |
 | Calibration | Start next pose countdown or confirm/save | Back one pose / abandon current sample |
-| Choosing a bird | Select highlighted available bird | Pause |
+| One glove over an available bird | Select on contact closure | The same touch only selects |
 | Aiming, Two-step | Freeze the pre-contact preview and lock | Pause without launching |
 | Locked, either mode | Launch after a separate contact and guard | Cancel lock once |
 | Aiming, Direct | Freeze and launch once | Pause without launching |
@@ -44,7 +44,7 @@ The landing estimate is initially off. Toggle **Show landing preview** in contro
 3. Run `Start-Game.cmd`, choose gloves and start the game. In the control window choose **Real Arduino (desktop USB)** and **Connect desktop USB**. For browser-only play start `Start-Contact-Bridge.cmd` and `Start-Game.cmd --web` and choose **Real Arduino (local bridge)**.
 4. Select the identified UNO and **Open selected port**. The game uses 9600 baud. The player chooses the port explicitly.
 5. Wait for protocol readiness, then separate the copper pads for rearm. Perform three deliberate test taps before entering gameplay. Old Blink/sensor firmware is not CC1: a handshake timeout means you must check the sketch, port and exclusive serial access.
-6. Start with the default glove calibration. Divide the horizontal glove gap by frame width and the vertical gap by frame height. Combine the two fractions using the Pythagorean theorem. A combined distance of 20%, 50% or 80% gives 0%, 50% or 100% power. Tilt the hand axis away from vertical to aim. For a personal range, choose **Recalibrate active player** and have a helper record neutral/close/far.
+6. Start with the default glove calibration. For zero, half and full power, separate the glove centers vertically by 30%, about 64% and 90% of the frame height, or horizontally by 20%, 50% and 80% of its width. Tilt the hand axis away from vertical to aim. For a personal range, choose **Recalibrate active player** and have a helper record neutral/close/far.
 
 单人使用 A 的手套，D2 接触控制操作，D3 仅监测。两路状态都显示在控制面板。双人共用一块 UNO，A 用 D2/GND，B 用 D3/GND，双方轮流进入同一摄像头。两路都会上报，当前玩家的铜片可以操作。
 
@@ -74,7 +74,7 @@ Only one game owner should use the bridge. Close legacy p5 lab pages and Serial 
 - **No bridge**: start the configured server. A requested connection retries automatically; the desktop edition uses direct USB.
 - **No CC1 response**: check firmware, actual COM selection, 9600 baud, USB data cable, Serial Monitor and other clients. The game retries the handshake on the open port. Choose Disconnect before selecting a different port.
 - **Heartbeat lost / reset / sequence gap**: the game discards the pending touch and resynchronizes automatically. Separate the pads and wait for Contact ready. A physical disconnect triggers retries of the previously selected port. Choose Disconnect to stop retrying.
-- **Tracking lost while aiming**: brief interference holds the last aim for up to 0.2 seconds while tracking continues. After a longer loss, new locks and direct throws wait for the hands. The first valid hand vector restores aiming automatically, even with hands apart. Once locked in two-step mode, the shot uses its saved aim and power. The player can take both hands out of view and tap again within the five-second lock window. Long-hold back/pause and deliberate keyboard fallback remain available.
+- **Changing hands**. Point with one glove in the top band and close the pads to select or switch birds before locking. Release and bring both gloves into view to aim. Keep both visible for copper lock and launch. Tracking continues through a lock. A missing glove blocks firing until both return within the original five seconds.
 - **最近一次连接异常** 显示上一条异常的时间和原因。当前显示「触碰已就绪」时即可继续。如果之前连通过的板子连续 20 秒不回答握手，游戏会自动重新打开同一个端口。若拔插后端口号改变，请点「断开连接」，重新连接并选择新端口。
 - **Game minimized**: the COM port stays open. On return, separate the copper pads and wait for the fresh device state. The game discards touches made while it was hidden.
 - **Virtual fault tests**: sequence gap, duplicate, old timestamp, heartbeat stop, board reset, unplug, oversized line, and a firmware-debounce bounce model. The bounce model is not an electrical measurement. Use test-only mode before fault experiments.

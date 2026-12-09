@@ -2,11 +2,29 @@ import defaults from '../shared/defaults.json';
 import type { ColorSpec, VisionConfig } from '../shared/vision-worker';
 import type { GloveMode } from './types';
 export const defaultGloveMode: GloveMode = 'green-green';
-export function colorConfig(mode: GloveMode): VisionConfig {
+const presets = {
+  measured: defaults.vision,
+  wide: { greenHueDeg: 120, hueHalfWidthDeg: 25, saturationMin: .3, valueMin: .2 },
+  original: { greenHueDeg: 120, hueHalfWidthDeg: 18, saturationMin: .4, valueMin: .25 },
+};
+export type ColorPreset = keyof typeof presets;
+const presetKey = 'flock.gloveColorPreset';
+export function savedPreset(): ColorPreset {
+  try {
+    const id = localStorage.getItem(presetKey);
+    if (id === 'wide' || id === 'original') return id;
+  } catch { /* Storage unavailable. */ }
+  return 'measured';
+}
+export function savePreset(id: ColorPreset): void {
+  try { localStorage.setItem(presetKey, id); } catch { /* Session only. */ }
+}
+export function colorConfig(mode: GloveMode, preset: ColorPreset = 'measured'): VisionConfig {
+  const settings = presets[preset];
   const spec = (id: ColorSpec['id'], hueDeg: number): ColorSpec => ({ id, hueDeg,
-    halfWidthDeg: defaults.vision.hueHalfWidthDeg, saturationMin: defaults.vision.saturationMin, valueMin: defaults.vision.valueMin });
+    halfWidthDeg: settings.hueHalfWidthDeg, saturationMin: settings.saturationMin, valueMin: settings.valueMin });
   return { width: defaults.vision.width, height: defaults.vision.height,
-    colors: [spec('anchor', 120), spec('guide', mode === 'red-green' ? 0 : 120)],
+    colors: [spec('anchor', settings.greenHueDeg), spec('guide', mode === 'red-green' ? 0 : settings.greenHueDeg)],
     minAreaPx: defaults.vision.minBlobPixels, maxAreaRatio: defaults.vision.maxBlobFrameRatio };
 }
 export function hueDistance(a: number, b: number): number { return Math.abs(((a - b + 540) % 360) - 180); }

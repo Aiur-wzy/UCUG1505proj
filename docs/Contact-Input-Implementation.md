@@ -6,7 +6,7 @@ Implemented against the 2026-11-22 v3 proposal, on the synchronized `6072c3b` ga
 
 The UNO samples D2 and D3 in both game modes. In solo the D3 row is monitor-only: changes and missed D3 heartbeats never issue a command or invalidate D2. The desktop smoke check supports `FLOCK_TEST_MODE=solo` with a dual-channel board.
 
-Once the vision source starts, A and B can play with the same built-in distance range. The preset uses the Euclidean length of the hand gap after dividing its pixel components by image width and height respectively: 20% gives minimum power, 50% gives half power, 80% gives full power. Distances outside the range clamp to its endpoints. The camera axes determine aim. A personal three-pose profile overrides the preset for that player in this session. The preparation contract lists personal profiles in `saved` and active presets in `defaultsInUse`.
+Once the vision source starts, A and B can play with the same built-in distance range. Normalize the glove gap by frame width and height. The zero-power ellipse uses 20% of frame width and 30% of frame height. The full-power ellipse uses 80% and 90%. For normalized travel t, vertical power is 0.75t + 0.25t². The quadratic weight scales with the squared vertical component of the normalized direction, giving linear horizontal power. Distances outside the range clamp to its endpoints. The camera axes determine aim. A personal three-pose profile overrides the preset for that player in this session. The preparation contract lists personal profiles in `saved` and active presets in `defaultsInUse`.
 
 ```text
 UNO A: D2/GND, B: D3/GND -> CC1 at 9600
@@ -16,7 +16,7 @@ VirtualTransport -------------------------------> same envelope / byte decoder
   -> CC1 parser -> ContactClassifier -> ContactSession -> InputHost / UiAction dispatcher
 
 Camera or synthetic pixels -> existing OpenCV Worker -> GloveController
-  -> raw midpoint for focus / calibrated PREVIEW_SHOT for continuous aim
+  -> one visible glove for focus / calibrated PREVIEW_SHOT for continuous aim
 ```
 
 There is one authoritative host, one Matter world, one camera controller and at most one contact transport. The opener owns all of them. `ControlWindow` moves live controls without duplicating a game or creating a second socket. `MotionBridge` and `ContactSession` together provide the persistent player/device session above individual rounds; a separate scene-owned camera would break that lifecycle.
@@ -34,7 +34,7 @@ There is one authoritative host, one Matter world, one camera controller and at 
 | `src/shared/uiActions.ts`, `src/game/app.ts` | Typed common dispatch for mouse/contact game navigation and settings |
 | `src/input/motionBridge.ts` | Persistent camera lifecycle; calibrate only missing profiles unless explicitly requested |
 | `src/motion/controller.ts` | Guided countdown sampling, raw pointing, in-memory A/B profiles, recalibration hooks |
-| `src/motion/gestures.ts` | Continuous preview and hover; suppress old dwell commit when contact is enabled |
+| `src/motion/gestures.ts` | Two-glove preview in game and dwell in the standalone diagnostic lab |
 | `src/game/ui/shotPreview.ts` | One live/pending/locked snapshot for arrow and optional existing estimate |
 
 ## Contract 1.2
@@ -43,13 +43,13 @@ Public contract/defaults/fixtures are mirrored in the legacy folder `interface-v
 
 Continuous `InputSource` remains `keyboard | motion`. Discrete `CommandSource` adds `contact`. New host-owned fields are `contactEnabled` and `pendingShot`; optional declarations allow small standalone motion fixtures, while the real host initializes them explicitly. The new `COMMIT_SHOT { snapshotId }` is contact-only. Contact `ARM_SHOT` also requires a snapshot ID. Keyboard/motion ARM still use their existing empty payload.
 
-The host retains up to 200 ms / 32 valid previews. DOWN captures the newest sample no later than the mapped device DOWN time, bound to the current context. Motion capture requires a fresh calibrated hand vector and a current-context preview. The snapshot is available for at most 1530 ms (the 1500 ms short-touch limit plus 30 ms for release delivery). Moving fingers during release cannot change the captured shot. Tracking loss, input-source/turn/scene changes, cancellation and expiry invalidate it. Once armed, vision sampling pauses. FIRE uses the locked snapshot and contact readiness independently of camera tracking.
+The host retains up to 200 ms / 32 valid previews. DOWN captures the newest sample no later than the mapped device DOWN time, bound to the current context. Motion capture requires a fresh calibrated hand vector and a current-context preview. The snapshot is available for at most 1530 ms (the 1500 ms short-touch limit plus 30 ms for release delivery). Moving fingers during release cannot change the captured shot. Tracking loss, input-source/turn/scene changes, cancellation and expiry invalidate it. Vision sampling continues while armed. Copper FIRE in glove mode requires a fresh pair at press and release and uses the saved lock.
 
 Two-step ARM publishes `armed` and never launches. FIRE needs a new gesture after at least 100 ms open and 350 ms since locking. Direct validates and consumes its snapshot, invokes the existing spawn path, consumes inventory and publishes `resolving` in one transaction; observers never see an intermediate armed phase. Command deduplication is retained; physical spawn exceptions roll back and do not consume inventory.
 
 The original five-second lock deadline remains the latest possible FIRE time. A held contact begun in armed can extend the displayed lock only until its three-second cancellation threshold plus 30 ms scheduling allowance. Clearing the gesture/context clears the extension. A shorter release after the original deadline cannot fire.
 
-Contact selection submits with `source: contact`, rather than impersonating keyboard input. UI navigation uses a typed dispatcher shared with DOM buttons. Target, session/context and option-list revision are captured at DOWN; changed contexts consume the gesture. No flight input is queued. Mode switching is disabled while armed, resolving, calibrating or holding a contact. Selection can use actual bird rectangles, visible player options or an optional 1.2-second scan.
+The game maps one glove center to visible camera zones. During select or adjust, a fresh single-glove target on DOWN submits SELECT_BALL immediately. This consumes the gesture, including its eventual release. Two-glove frames never emit a selection. Menu navigation and keyboard controls keep their own bindings.
 
 ## CC1 and timing
 

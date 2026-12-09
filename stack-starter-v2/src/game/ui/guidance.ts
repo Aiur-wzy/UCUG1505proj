@@ -38,6 +38,12 @@ export function playerGuidance(state: GameState, gloves: GlovePreparation | unde
   const status = owner + profile;
   const readyStatus = status + (motion && c.motionEnabled ? ' · Gloves ready' : '');
   if (contact.testing) return show(status + ' · Contact test only (no game actions)', 'Finish testing');
+  if (motion && (c.phase === 'select' || (c.phase === 'adjust' && state.feedback?.selectionPoint))) {
+    const title = c.phase === 'select' ? flow.title : 'Show both gloves to aim or point with one to switch birds.';
+    if (contactBlocked) return show(title, deviceHint);
+    if (!contact.ready) return show(title, 'Press 1–4 or connect copper.');
+    return show(title, state.feedback?.selectionPoint ? 'Point with one glove and touch copper.' : 'Show only one glove to choose a bird.');
+  }
   if (motion && !c.motionEnabled && c.phase !== 'armed') {
     const why = state.feedback?.reason ?? '';
     return show(status + ' · Waiting for tracking', trackHints[why] ??
@@ -49,11 +55,10 @@ export function playerGuidance(state: GameState, gloves: GlovePreparation | unde
     return show(owner + 'Touch / Hold', contact.long ? c.phase === 'armed' ? 'Hold 3 seconds to cancel.' : 'Hold 3 seconds to pause.' :
       launch ? 'Tap and release to launch.' : 'Release to lock.');
   }
-  if (c.phase === 'armed') return show(owner + '● Locked', contact.ready ? motion ? 'Your hands can leave the camera view. Tap to launch.' : 'Tap to launch' : 'Space launches; Esc cancels.');
+  if (c.phase === 'armed') return show(owner + '● Locked', contact.ready ? motion ? 'Keep both gloves visible and tap to launch.' : 'Tap to launch' : 'Space launches; Esc cancels.');
   if (c.phase === 'select') {
-    const side = motion ? 'Bird row above the camera' : duel && player === 'A' ? 'Left bird column' : 'Right bird column';
-    const how = motion && contact.ready ? 'Point at a bird and tap.' : motion ? 'Point and hold close, or press 1–4.' : 'Click a bird or press 1–4.';
-    return show(motion ? readyStatus : status + ' · Ready', side + ' · ' + how);
+    const side = duel && player === 'A' ? 'Left bird column' : 'Right bird column';
+    return show(status + ' · Ready', side + ' · Click a bird or press 1–4.');
   }
   return show(owner + 'Aim', contact.ready ? contact.mode === 'direct' ? 'Tap and release to launch.' : 'Tap and release to lock, then tap again to launch.' : 'Press Enter to lock.');
 }

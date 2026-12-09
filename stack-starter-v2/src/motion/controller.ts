@@ -1,13 +1,13 @@
 import defaults from '../shared/defaults.json';
 import type { CalibrationResult, ControlCommand, ControlContext, FeedbackReason, InteractionFeedback, MotionController, MotionHost, PlayerId } from '../shared/contract';
 import type { VisionConfig } from '../shared/vision-worker';
-import { colorConfig, defaultGloveMode } from './colors';
+import { colorConfig, defaultGloveMode, savedPreset } from './colors';
 import { CalibrationSampler, makeDefaultProfile, makeProfile } from './calibration';
 import type { CalibrationStep } from './calibration';
 import { trackingIdentity } from './frameGate';
 import { MotionGestures } from './gestures';
 import { mapPair } from './mapping';
-import { PairTracker } from './tracking';
+import { PairTracker, SingleGloveGate } from './tracking';
 import { PairSmoother } from './smoothing';
 import type { CalibrationProfile, GloveMode, HandPair, Observation } from './types';
 import { CalibrationPanel } from './ui/calibrationPanel';
@@ -39,6 +39,7 @@ export class GloveController implements MotionController {
   private profiles = new Map<PlayerId, CalibrationProfile>();
   private defaultProfiles = new Map<PlayerId, CalibrationProfile>();
   private tracker = new PairTracker();
+  private singleGate = new SingleGloveGate();
   private smoother = new PairSmoother();
   private gestures = new MotionGestures();
   private calibrationSession: CalibrationSession | null = null;
@@ -108,10 +109,6 @@ export class GloveController implements MotionController {
       if (previous && this.calibrationSession) this.cancelCalibration('The player, turn or input source changed. Please recalibrate');
       this.resetTracking();
     }
-    if (context.phase === 'armed' && previous?.phase !== 'armed') {
-      this.resetTracking(); this.lastFrameAt = -Infinity;
-      this.panel?.status('Aim locked. Your hands can leave the camera view.');
-    }
     if (!previous || previous.sessionId !== context.sessionId || previous.contextId !== context.contextId) this.gestures.reset();
     // No submit/report here: the host can be synchronously publishing this notification.
   }
@@ -120,7 +117,7 @@ export class GloveController implements MotionController {
     if (this.vision?.running) return Promise.resolve();
     if (this.panel || this.vision) this.stop();
     this.inputDevice = null;
-    this.mode = defaultGloveMode; this.config = colorConfig(this.mode); this.profiles.clear();
+    this.mode = defaultGloveMode; this.config = colorConfig(this.mode, savedPreset()); this.profiles.clear();
     this.diagnostics.profileVersions = {};
     this.host = host; this.setContext(host.getContext());
     const generation = ++this.generation;
@@ -238,7 +235,7 @@ export class GloveController implements MotionController {
     c.resolve({ playerId: c.player, ok: false, profileVersion: this.profiles.get(c.player)?.version ?? 0, reason });
   }
   private resetTracking(): void {
-    this.lastPairAt = -Infinity; this.tracker.reset(); this.smoother.reset(); this.gestures.reset();
+    this.lastPairAt = -Infinity; this.singleGate.reset(); this.tracker.reset(); this.smoother.reset(); this.gestures.reset();
     this.calibrationSession?.sampler.reset(); this.diagnostics.observation = null;
   }
   private process(result: VisionResult): void {
@@ -247,11 +244,25 @@ export class GloveController implements MotionController {
     const atMs = result.token.sampleAtMs;
     this.lastFrameAt = atMs; this.diagnostics.frame = result;
     const tracked = this.tracker.update(result.candidates, this.mode, this.config.width, atMs);
+    const inGame = host.getBirdSelectionTargets && !this.calibrationSession && context.inputEnabled && context.previewSource === 'motion';
+    const maySelect = inGame && !tracked.valid && tracked.reason === 'COLOR_MISSING' &&
+      (context.phase === 'select' || context.phase === 'adjust');
+    const candidate = maySelect ? this.tracker.singleCursor(result.candidates, this.mode, this.config.width, this.config.height) : null;
+    const cursor = this.singleGate.update(candidate, atMs, this.lastPairAt);
+    if (cursor) {
+      panel.display(result, null, null);
+      const target = host.getBirdSelectionTargets?.().find(zone =>
+        cursor.x >= zone.left && cursor.x <= zone.right && cursor.y >= zone.top && cursor.y <= zone.bottom);
+      panel.status(context.phase === 'select' ? 'Point with one glove and touch copper.' : 'Show both gloves to aim or point with one to switch birds.');
+      this.report(atMs, false, true, false, 'NONE', 'ready', 0, target?.id ?? null, undefined, cursor);
+      return;
+    }
     if (!tracked.valid) {
-      // The matcher still runs every frame. Hold the last measured aim briefly
-      // without publishing synthetic observations or extending their lifetime.
-      if (this.diagnostics.observation?.rearmed &&
-          host.now() - this.lastPairAt <= defaults.vision.trackingGraceMs) return;
+      if (this.diagnostics.observation?.rearmed && host.now() - this.lastPairAt <= defaults.vision.trackingGraceMs) {
+        // Keep the measured timestamp so missing frames cannot prolong the grace period.
+        if (inGame) this.report(this.lastPairAt, false, true, false, tracked.reason, 'recovering');
+        return;
+      }
       this.smoother.reset();
       this.gestures.reset(); this.calibrationSession?.sampler.reset();
       if (this.calibrationSession?.recording) panel.progress(0, 'Gloves unavailable. Sampling restarts when both return');
@@ -276,12 +287,16 @@ export class GloveController implements MotionController {
       panel.status('Capture three poses, then check the direction and power readings'); return;
     }
     if (!observation) { panel.status('The active player needs calibration. Choose Recalibrate'); this.report(atMs, true, false, false, 'CALIBRATION_REQUIRED', 'lost'); return; }
-    const gesture = this.gestures.update(context, observation, host.getBirdSelectionTargets?.(), this.config.width / this.config.height);
+    // Only the standalone diagnostic lab uses two-hand dwell. Gameplay selects on a single-glove contact.
+    const gesture = inGame && context.phase === 'select'
+      ? { intent: null, focusedBallId: null, holdProgress01: 0 }
+      : this.gestures.update(context, observation);
     panel.slots(context.ballOptions, gesture.focusedBallId, gesture.holdProgress01);
-    panel.status(context.previewSource === 'motion' ? context.contactEnabled ? 'Gloves ready · adjust aim and power · tap to confirm; hold 3 seconds to go back' : 'Gloves ready · adjust aim and power · confirm with keyboard' : 'Keyboard is active; glove tracking continues');
+    if (inGame && context.phase === 'select') panel.status('Show only one glove to choose a bird.');
+    else if (inGame && context.phase === 'armed') panel.status('Keep both gloves visible and tap to launch.');
+    else panel.status(context.previewSource === 'motion' ? context.contactEnabled ? 'Gloves ready · adjust aim and power · tap to confirm; hold 3 seconds to go back' : 'Gloves ready · adjust aim and power · confirm with keyboard' : 'Keyboard is active; glove tracking continues');
     this.report(atMs, true, true, observation.rearmed, 'NONE', 'ready', gesture.holdProgress01, gesture.focusedBallId,
-      context.phase === 'adjust' && !context.motionEnabled ? { aimDeg: observation.aimDeg, power01: observation.power01 } : undefined,
-      context.phase === 'select' ? { x: observation.midpoint.x, y: observation.midpoint.y * this.config.width / this.config.height } : undefined);
+      context.phase === 'adjust' && !context.motionEnabled ? { aimDeg: observation.aimDeg, power01: observation.power01 } : undefined);
     // report may open/close the motion gate synchronously. Do not relabel this old sample.
     const latest = host.getContext();
     if (latest.sessionId !== context.sessionId || latest.contextId !== context.contextId || !gesture.intent) return;

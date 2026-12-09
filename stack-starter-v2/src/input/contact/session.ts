@@ -117,6 +117,15 @@ export class ContactSession {
       const id = `contact-${this.generation}-${++this.sequence}`;
       if (this.classifier.downAt < this.ownerSince) return;
       this.pressAt = performance.now();
+      if (c.previewSource === 'motion' && c.inputEnabled && (c.phase === 'select' || c.phase === 'adjust')) {
+        const feedback = this.host.getSnapshot().feedback;
+        if (feedback?.selectionPoint && feedback.focusedBallId) {
+          // Consume the closing edge. Its release must never lock or launch a newly selected bird.
+          this.invalidate();
+          this.host.submit(this.host.command('SELECT_BALL', { ballTypeId: feedback.focusedBallId }, 'contact'));
+          return;
+        }
+      }
       this.gesture = { id, identity: this.identity(), target: this.currentTarget(), captured: (c.phase !== 'armed' || performance.now() - this.armedAt >= 350) && this.host.captureContact(id, this.classifier.downAt) }; return;
     }
     const g = this.gesture;
@@ -136,10 +145,9 @@ export class ContactSession {
     this.invalidate();
   }
   private currentTarget(): string {
-    const { context, paused, feedback } = this.host.getSnapshot();
+    const { context, paused } = this.host.getSnapshot();
     if (!paused && context.scene === 'play' && context.phase === 'select' && context.previewSource === 'motion') {
-      const id = context.motionEnabled && feedback?.focusedBallId;
-      return id && context.ballOptions.some(b => b.id === id && b.remaining > 0) ? `bird-${id}` : '';
+      return '';
     }
     return this.actions[0]?.id ?? '';
   }

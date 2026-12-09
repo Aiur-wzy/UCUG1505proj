@@ -2,7 +2,7 @@ import type { PlayerId } from '../../shared/contract';
 import type { ColorId, VisionConfig } from '../../shared/vision-worker';
 import type { CalibrationStep } from '../calibration';
 import type { GloveMode, HandPair, Observation } from '../types';
-import { colorConfig, defaultGloveMode, sampleHue, validateColors } from '../colors';
+import { colorConfig, defaultGloveMode, sampleHue, validateColors, savedPreset, savePreset, type ColorPreset } from '../colors';
 import { SyntheticScene } from '../dev/synthetic';
 import type { VisionResult } from '../visionClient';
 import './motion.css';
@@ -23,7 +23,8 @@ export class CalibrationPanel {
   private overlay: HTMLCanvasElement;
   private abort = new AbortController();
   private mode: GloveMode = defaultGloveMode;
-  private config = colorConfig(this.mode);
+  private preset = savedPreset();
+  private config = colorConfig(this.mode, this.preset);
   private camera = false;
   private picking: ColorId | null = null;
   private dragging: ColorId | null = null;
@@ -34,6 +35,12 @@ export class CalibrationPanel {
       <div class="motion-toolbar"><label>Glove colors <select data-role="mode"><option value="green-green">Two green gloves</option><option value="red-green">Green + red</option></select></label>
       ${screenSelection ? '' : '<button type="button" data-action="camera">Start camera</button><button type="button" data-action="synthetic">Start simulation</button><button type="button" data-action="stop">Stop input</button>'}</div>
       <button type="button" data-action="recalibrate" disabled>Recalibrate active player</button>
+      <div class="motion-toolbar"><label>Color preset <select data-role="color-preset">
+        <option value="measured">Lime gloves · 99° ±25°</option>
+        <option value="wide">Green · 120° ±25°</option>
+        <option value="original">Original green · 120° ±18°</option>
+        <option value="custom" disabled>Custom sample</option>
+      </select></label></div>
       <p class="motion-help">Face the camera and keep both gloves separately visible. The line between your hands points along the shot: vertical is straight ahead, leaning right aims right, leaning left aims left. Spread your hands for power.</p>
       <div class="motion-view"><canvas width="320" height="240" data-role="image"></canvas><canvas width="320" height="240" data-role="overlay" aria-label="Glove preview. Drag the gloves in simulation mode."></canvas></div>
       <p data-role="status" role="status">Choose an input source. Simulation needs no camera permission.</p>
@@ -42,7 +49,7 @@ export class CalibrationPanel {
       ${screenSelection ? '' : `<div class="motion-slots" data-role="slots"></div>
       <fieldset data-role="simulation" hidden><legend>Simulation · drag the colored gloves</legend>
         <label>Aim angle <input data-sim="angle" type="range" min="-85" max="85" step="1" value="0"></label>
-        <label>Hand distance <input data-sim="distance" type="range" min="32" max="210" step="1" value="100"></label>
+        <label>Hand distance <input data-sim="distance" type="range" min="32" max="224" step="1" value="100"></label>
         <label>Hand midpoint X <input data-sim="midpointX" type="range" min="40" max="280" step="1" value="160"></label>
         <label>Hand midpoint Y <input data-sim="midpointY" type="range" min="24" max="216" step="1" value="125"></label>
         <label>Background noise <input data-sim="noise" type="range" min="0" max="1" step="0.05" value="0.35"></label>
@@ -59,18 +66,19 @@ export class CalibrationPanel {
       </fieldset>
       <details data-role="colors"><summary>Color settings & sampling</summary><p class="motion-small">Recalibrate after changing colors. Choose a sample button, then click the center of a glove.</p>
         <div class="motion-toolbar"><button type="button" data-pick="anchor">Sample left glove</button><button type="button" data-pick="guide">Sample right glove</button></div>
-        <label>Left hue <input data-color="anchor" type="range" min="0" max="359" value="120"></label>
-        <label>Right hue <input data-color="guide" type="range" min="0" max="359" value="120"></label>
-        <label>Hue tolerance ±° <input data-color="span" type="range" min="5" max="35" value="18"></label>
-        <label>Minimum saturation <input data-color="saturation" type="range" min="0.15" max="0.85" step="0.05" value="0.4"></label>
-        <label>Minimum brightness <input data-color="value" type="range" min="0.1" max="0.8" step="0.05" value="0.25"></label>
+        <label>Left hue <input data-color="anchor" type="range" min="0" max="359" value="${this.config.colors[0].hueDeg}"></label>
+        <label>Right hue <input data-color="guide" type="range" min="0" max="359" value="${this.config.colors[1].hueDeg}"></label>
+        <label>Hue tolerance ±° <input data-color="span" type="range" min="5" max="35" value="${this.config.colors[0].halfWidthDeg}"></label>
+        <label>Minimum saturation <input data-color="saturation" type="range" min="0.15" max="0.85" step="0.05" value="${this.config.colors[0].saturationMin}"></label>
+        <label>Minimum brightness <input data-color="value" type="range" min="0.1" max="0.8" step="0.05" value="${this.config.colors[0].valueMin}"></label>
       </details>
       `;
     mount.replaceChildren(this.root);
     this.canvas = this.get<HTMLCanvasElement>('[data-role="image"]');
     this.overlay = this.get<HTMLCanvasElement>('[data-role="overlay"]');
     this.video.muted = true; this.video.playsInline = true;
-    this.synthetic = new SyntheticScene(this.canvas); this.synthetic.draw();
+    this.synthetic = new SyntheticScene(this.canvas);
+    this.syncColors(this.preset);
     this.root.addEventListener('click', this.onClick, { signal: this.abort.signal });
     this.root.addEventListener('input', this.onInput, { signal: this.abort.signal });
     this.overlay.addEventListener('pointerdown', this.pointerDown, { signal: this.abort.signal });
@@ -149,6 +157,19 @@ export class CalibrationPanel {
     else if (button.dataset.capture) this.actions.capture(button.dataset.capture as CalibrationStep);
     else if (button.dataset.pick) { this.picking = button.dataset.pick as ColorId; this.status('Click the center of a glove to sample its color'); }
   };
+  private syncColors(id: ColorPreset | 'custom'): void {
+    this.get<HTMLSelectElement>('[data-role="color-preset"]').value = id;
+    const spec = this.config.colors[0];
+    this.get<HTMLInputElement>('[data-color="span"]').value = String(spec.halfWidthDeg);
+    this.get<HTMLInputElement>('[data-color="saturation"]').value = String(spec.saturationMin);
+    this.get<HTMLInputElement>('[data-color="value"]').value = String(spec.valueMin);
+    for (const color of this.config.colors) this.get<HTMLInputElement>(`[data-color="${color.id}"]`).value = String(Math.round(color.hueDeg));
+    if (id !== 'custom') {
+      this.synthetic.mode = this.mode;
+      this.synthetic.green = id === 'measured' ? '#6fa64b' : '#4ba64b';
+      if (!this.camera) this.synthetic.draw();
+    }
+  }
   private configure(): void {
     try { validateColors(this.config, this.mode); this.actions.configure(this.mode, structuredClone(this.config)); }
     catch (error) { this.status(String(error instanceof Error ? error.message : error)); }
@@ -157,9 +178,15 @@ export class CalibrationPanel {
     const input = event.target as HTMLInputElement;
     if (input.dataset.sim) { this.synthetic.set({ [input.dataset.sim]: input.type === 'checkbox' ? input.checked : Number(input.value) }); return; }
     if (input.dataset.role === 'confirm-direction') { this.canSave(); return; }
-    if (input.dataset.role === 'mode') {
-      this.mode = input.value as GloveMode; this.config = colorConfig(this.mode); this.synthetic.mode = this.mode; this.synthetic.draw();
-      for (const color of this.config.colors) this.get<HTMLInputElement>(`[data-color="${color.id}"]`).value = String(color.hueDeg);
+    if (input.dataset.role === 'mode' || input.dataset.role === 'color-preset') {
+      if (input.dataset.role === 'mode') this.mode = input.value as GloveMode;
+      else {
+        this.preset = input.value as ColorPreset;
+        savePreset(this.preset);
+      }
+      this.picking = null;
+      this.config = colorConfig(this.mode, this.preset);
+      this.syncColors(this.preset);
       this.configure(); return;
     }
     const field = input.dataset.color;
@@ -173,7 +200,7 @@ export class CalibrationPanel {
         if (field === 'saturation') color.saturationMin = value;
         if (field === 'value') color.valueMin = value;
       });
-      this.configure();
+      this.syncColors('custom'); this.configure();
     }
   };
   private pointer(event: PointerEvent): { x: number; y: number } {
@@ -188,7 +215,7 @@ export class CalibrationPanel {
         const hue = sampleHue(this.canvas.getContext('2d')!.getImageData(rawX - 4, rawY - 4, 9, 9).data);
         this.config.colors[this.picking === 'anchor' ? 0 : 1].hueDeg = hue;
         if (this.mode === 'green-green') this.config.colors.forEach(c => { c.hueDeg = hue; });
-        this.config.colors.forEach(c => { this.get<HTMLInputElement>(`[data-color="${c.id}"]`).value = String(Math.round(c.hueDeg)); });
+        this.syncColors('custom');
         this.configure();
       } catch (error) { this.status(String(error)); }
       this.picking = null; return;

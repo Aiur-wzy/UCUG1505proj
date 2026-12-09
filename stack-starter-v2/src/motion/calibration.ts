@@ -30,7 +30,11 @@ export function makeDefaultProfile(playerId: PlayerId, mode: GloveMode, config: 
   const { defaultCloseRatio: close, defaultFarRatio: far } = defaults.calibration;
   return {
     ...makeProfile(playerId, 0, mode, config, 0, shortSide * close, shortSide * far, 1),
-    framePowerRange: { close, far },
+    framePowerRange: {
+      close, far,
+      verticalClose: defaults.calibration.defaultVerticalCloseRatio,
+      verticalFar: defaults.calibration.defaultVerticalFarRatio,
+    },
   };
 }
 export function makeProfile(playerId: PlayerId, version: number, mode: GloveMode, config: VisionConfig,

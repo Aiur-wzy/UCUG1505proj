@@ -1,3 +1,4 @@
+import { joinGloveFragments } from './fragments';
 import type { VisionRequest, VisionResponse, VisionConfig, BlobCandidate, ColorSpec } from '../shared/vision-worker';
 
 // Dynamic official UMD/WASM API is confined to this file; messages stay strictly typed.
@@ -28,7 +29,7 @@ function configure(next:VisionConfig){
   closeKernel=cv.getStructuringElement(cv.MORPH_ELLIPSE,new cv.Size(7,7));
   mats=[rgba,rgb,hsv,mask,temp,low,high,labels,stats,centroids,kernel,closeKernel];
 }
-function detect(spec:ColorSpec):BlobCandidate[]{
+function detect(spec:ColorSpec, sharedMask=false):BlobCandidate[]{
   const h=spec.hueDeg/2, span=spec.halfWidthDeg/2;
   const threshold=(a:number,b:number,target:CvApi)=>{
     low.setTo(new cv.Scalar(Math.max(0,Math.floor(a)),Math.round(spec.saturationMin*255),Math.round(spec.valueMin*255),0));
@@ -39,8 +40,8 @@ function detect(spec:ColorSpec):BlobCandidate[]{
   else if(h+span>179){threshold(h-span,179,mask);threshold(0,h+span-180,temp);cv.bitwise_or(mask,temp,mask);}
   else threshold(h-span,h+span,mask);
   cv.morphologyEx(mask,mask,cv.MORPH_OPEN,kernel);
-  // Reconnect thin seams and reflections within a glove after removing isolated specks.
-  cv.morphologyEx(mask,mask,cv.MORPH_CLOSE,closeKernel);
+  // Shared masks must preserve narrow gaps between hands. Repair wider seams by shape below.
+  cv.morphologyEx(mask,mask,cv.MORPH_CLOSE,sharedMask ? kernel : closeKernel);
   const count=cv.connectedComponentsWithStats(mask,labels,stats,centroids,8,cv.CV_32S);
   const found:BlobCandidate[]=[];
   for(let i=1;i<count;i++){
@@ -48,7 +49,7 @@ function detect(spec:ColorSpec):BlobCandidate[]{
     if(area<config.minAreaPx || area>config.width*config.height*config.maxAreaRatio)continue;
     found.push({areaPx:area,cx:centroids.doubleAt(i,0),cy:centroids.doubleAt(i,1),x:stats.intAt(i,cv.CC_STAT_LEFT),y:stats.intAt(i,cv.CC_STAT_TOP),width:stats.intAt(i,cv.CC_STAT_WIDTH),height:stats.intAt(i,cv.CC_STAT_HEIGHT)});
   }
-  return found.sort((a,b)=>b.areaPx-a.areaPx).slice(0,10);
+  return joinGloveFragments(found.sort((a,b)=>b.areaPx-a.areaPx).slice(0,10));
 }
 scope.onmessage=async(event:MessageEvent<VisionRequest>)=>{
   const message=event.data;
@@ -80,8 +81,8 @@ scope.onmessage=async(event:MessageEvent<VisionRequest>)=>{
       rgba.data.set(context.getImageData(0,0,config.width,config.height).data);
       cv.cvtColor(rgba,rgb,cv.COLOR_RGBA2RGB);cv.cvtColor(rgb,hsv,cv.COLOR_RGB2HSV);
       const [a,b]=config.colors;
-      const anchor=detect(a);
       const sameColor=a.hueDeg===b.hueDeg && a.halfWidthDeg===b.halfWidthDeg && a.saturationMin===b.saturationMin && a.valueMin===b.valueMin;
+      const anchor=detect(a,sameColor);
       const candidates={anchor,guide:sameColor?anchor:detect(b)};
       send({kind:'RESULT',token:message.token,processingMs:performance.now()-started,candidates});
     }catch(error){send({kind:'ERROR',generation,frameId:message.token.frameId,code:'FRAME_FAILED',message:String(error)});}

@@ -15,8 +15,9 @@ export class LiveCameraPreview {
     this.enabled = state.context.scene !== 'menu' && (state.context.previewSource === 'motion' || state.context.scene === 'calibration');
     this.source = source;
     this.turnPrompt = state.mode === 'duel' && state.context.activePlayerId
-      ? state.context.activePlayerId === 'A' ? 'A enters the camera; B steps out. Point to a bird.' : 'B enters the camera; A steps out. Point to a bird.'
-      : 'Move the dot between your gloves onto a bird icon';
+      ? state.context.activePlayerId === 'A' ? 'A shows one glove; B steps out. Point to a bird.' : 'B shows one glove; A steps out. Point to a bird.'
+      : 'Show only one glove to choose a bird.';
+    if (state.context.phase === 'adjust') this.turnPrompt = 'Show both gloves to aim or point with one to switch birds.';
     this.root.hidden = !this.enabled;
     const screen = this.root.closest('#play-screen')!;
     screen.classList.toggle('has-glove-camera', this.enabled);
@@ -24,17 +25,16 @@ export class LiveCameraPreview {
     const teamA = screen.querySelector<HTMLElement>('#team-a-birds')!;
     const parent = this.enabled ? selection : screen.querySelector('.arena-stage')!;
     if (teamA.parentElement !== parent) parent.prepend(teamA);
-    this.root.dataset.selecting = String(state.context.scene === 'play' && state.context.phase === 'select' && !state.paused);
+    this.root.dataset.selecting = String(state.context.scene === 'play' && (state.context.phase === 'select' || (state.context.phase === 'adjust' && !!state.feedback?.selectionPoint)) && !state.paused);
     this.root.dataset.calibrating = String(state.context.scene === 'calibration');
-    for (const zone of this.root.querySelectorAll<HTMLElement>('[data-bird-zone]')) zone.classList.toggle('glove-focused', !!state.context.motionEnabled && zone.dataset.birdZone === state.feedback?.focusedBallId);
+    for (const zone of this.root.querySelectorAll<HTMLElement>('[data-bird-zone]')) zone.classList.toggle('glove-focused', !!state.feedback?.selectionPoint && zone.dataset.birdZone === state.feedback?.focusedBallId);
     const cursor = this.root.querySelector<HTMLElement>('#glove-cursor')!;
-    const point = state.context.motionEnabled && this.root.dataset.selecting === 'true' && state.feedback?.selectionPoint;
+    const point = this.root.dataset.selecting === 'true' && state.feedback?.selectionPoint;
     cursor.hidden = !point;
     if (point) {
       cursor.style.left = `${point.x * 100}%`; cursor.style.top = `${point.y * 100}%`;
-      cursor.style.setProperty('--dwell', `${state.context.contactEnabled ? 0 : (state.feedback?.holdProgress01 ?? 0) * 360}deg`);
     }
-    this.status = state.context.scene === 'calibration' ? 'Calibrate in controls' : state.context.phase === 'armed' ? 'Shot locked' : state.context.motionEnabled ? 'Gloves tracked' : 'Keep both gloves visible';
+    this.status = state.context.scene === 'calibration' ? 'Calibrate in controls' : state.context.phase === 'armed' && state.context.motionEnabled ? 'Shot locked' : state.context.motionEnabled ? 'Gloves tracked' : 'Keep both gloves visible';
     if (point && state.feedback && state.feedback.atMs !== this.selectionFrameAt) {
       this.selectionFrameAt = state.feedback.atMs;
       this.draw(); // Show the tracking line and its selection cursor in the same paint.

@@ -19,11 +19,20 @@ export function mapPair(pair: HandPair, profile: CalibrationProfile, atMs: numbe
   const powerStart = defaults.gesture.powerStartR;
   let power01 = clamp((r - powerStart) / (1 - powerStart));
   if (profile.framePowerRange) {
-    const { close, far } = profile.framePowerRange;
+    const { close, far, verticalClose, verticalFar } = profile.framePowerRange;
     // Tracking uses image widths for both axes. Convert the vertical gap to image heights.
     const widthFraction = pair.guide.x - pair.anchor.x;
     const heightFraction = (pair.guide.y - pair.anchor.y) * profile.config.width / profile.config.height;
-    power01 = clamp((Math.hypot(widthFraction, heightFraction) - close) / (far - close));
+    const gap = Math.hypot(widthFraction, heightFraction);
+    // Intersect the hand direction with the near and far ellipses in frame coordinates.
+    const x = gap ? widthFraction / gap : 1;
+    const y = gap ? heightFraction / gap : 0;
+    const nearGap = 1 / Math.hypot(x / close, y / verticalClose);
+    const fullGap = 1 / Math.hypot(x / far, y / verticalFar);
+    const travel = clamp((gap - nearGap) / (fullGap - nearGap));
+    // Ease the low end most for vertical poses and keep horizontal throws linear.
+    const ease = defaults.calibration.verticalPowerEase * y * y;
+    power01 = travel * (1 - ease * (1 - travel));
   }
   return { pair, atMs, r, rearmed: false,
     midpoint: { x: (pair.anchor.x + pair.guide.x) / 2, y: (pair.anchor.y + pair.guide.y) / 2 },
